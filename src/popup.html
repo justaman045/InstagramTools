@@ -1,0 +1,42 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Instagram Tools</title>
+    <link rel="stylesheet" href="popup.css">
+  </head>
+  <body>
+    <main>
+      <div class="header">
+        <h1>Instagram Tools</h1>
+        <button id="refreshBtn" type="button" title="Refresh">Refresh</button>
+      </div>
+
+      <section id="status">Loading…</section>
+
+      <section id="counts">
+        <h2>Account overview</h2>
+        <ul>
+          <li>Followers: <span id="countFollowers">–</span></li>
+          <li>Following: <span id="countFollowing">–</span></li>
+          <li>Mutual: <span id="countMutual">–</span></li>
+          <li>Non-followers: <span id="countNonFollowers">–</span></li>
+        </ul>
+      </section>
+
+      <section id="list-section">
+        <h2>Non-followers</h2>
+        <p id="listHelp">Accounts you follow that have not followed back.</p>
+        <ul id="list"></ul>
+        <label>
+          <input type="checkbox" id="toggleAll" />
+          Unfollow all
+        </label>
+        <button id="unfollowBtn" disabled>Unfollow</button>
+        <p id="unfollowStatus"></p>
+      </section>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>

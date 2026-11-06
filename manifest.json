@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "Instagram Tools",
+  "version": "0.3.0",
+  "description": "Instagram follow-management tools in a persistent side panel: list accounts you follow who haven't followed back, and unfollow them safely.",
+  "permissions": ["storage", "activeTab", "scripting", "sidePanel"],
+  "host_permissions": ["https://www.instagram.com/*"],
+  "background": {
+    "service_worker": "src/background.js"
+  },
+  "side_panel": {
+    "default_path": "src/popup.html"
+  },
+  "action": {
+    "default_title": "Instagram Tools",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}
