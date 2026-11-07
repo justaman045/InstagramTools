@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Syntax check popup.js
+        run: node --check src/popup.js
+
+      - name: Syntax check background.js
+        run: node --check src/background.js
+
+      - name: Syntax check util.js
+        run: node --check src/util.js
+
+      - name: Validate manifest.json
+        run: python3 -c "import json; json.load(open('manifest.json'))"
+
+      - name: Validate popup.html is well-formed
+        run: python3 -c "
+import re
+html = open('src/popup.html').read()
+tags = re.findall(r'<([a-zA-Z][a-zA-Z0-9]*)(\s[^>]*)?/?>', html)
+open_tags = []
+for tag, attrs in tags:
+    if not tag.startswith('!') and not tag.startswith('?'):
+        if not attrs or '/>' not in attrs:
+            open_tags.append(tag)
+        elif attrs.endswith('/>'):
+            pass
+        # self-closing tags like meta, link, br, hr, img, input
+        void = {'meta','link','br','hr','img','input','area','base','col','embed','source','track','wbr'}
+        if tag in void:
+            continue
+        # closing tag
+close_tags = re.findall(r'</([a-zA-Z][a-zA-Z0-9]*)>', html)
+for tag in close_tags:
+    if open_tags and open_tags[-1] == tag:
+        open_tags.pop()
+if open_tags:
+    print('Unclosed tags:', open_tags)
+    exit(1)
+print('HTML structure OK')
+"
+
+      - name: Run test suite
+        run: node --test tests/*.test.js
+
+      - name: Verify icons exist
+        run: |
+          for size in 16 32 48 128; do
+            test -f "icons/icon${size}.png" || { echo "Missing icons/icon${size}.png"; exit 1; }
+          done
+          echo "All icons present"

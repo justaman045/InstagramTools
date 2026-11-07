@@ -7,36 +7,202 @@
     <link rel="stylesheet" href="popup.css">
   </head>
   <body>
-    <main>
-      <div class="header">
-        <h1>Instagram Tools</h1>
-        <button id="refreshBtn" type="button" title="Refresh">Refresh</button>
+    <header class="header">
+      <div class="title">Instagram Tools</div>
+      <div class="headerRight">
+        <button id="refreshBtn" type="button" title="Refresh">&#8635;</button>
+        <button id="accountBtn" type="button" title="Account">@…</button>
       </div>
+    </header>
 
-      <section id="status">Loading…</section>
+    <nav class="tabs">
+      <button class="tab" data-tab="overview" aria-pressed="true">Overview</button>
+      <button class="tab" data-tab="lists">Lists</button>
+      <button class="tab" data-tab="export">Export</button>
+      <button class="tab" data-tab="tools">Tools</button>
+      <button class="tab" data-tab="settings">Settings</button>
+    </nav>
 
-      <section id="counts">
-        <h2>Account overview</h2>
-        <ul>
-          <li>Followers: <span id="countFollowers">–</span></li>
-          <li>Following: <span id="countFollowing">–</span></li>
-          <li>Mutual: <span id="countMutual">–</span></li>
-          <li>Non-followers: <span id="countNonFollowers">–</span></li>
-        </ul>
-      </section>
+    <section id="status" class="status"></section>
 
-      <section id="list-section">
-        <h2>Non-followers</h2>
-        <p id="listHelp">Accounts you follow that have not followed back.</p>
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- ============ Overview ============ -->
+    <section class="panel" id="panel-overview">
+      <h2>Account overview</h2>
+      <ul id="counts">
+        <li>Followers: <span id="countFollowers">–</span></li>
+        <li>Following: <span id="countFollowing">–</span></li>
+        <li>Mutual: <span id="countMutual">–</span></li>
+        <li>Non-followers: <span id="countNonFollowers">–</span></li>
+      </ul>
+      <p id="listHelp">Accounts you follow that have not followed back.</p>
+      <div class="chartWrap" id="chartWrap" style="display:none">
+        <h3>Follower growth</h3>
+        <canvas id="growthChart" width="260" height="110"></canvas>
+        <button id="snapshotNowBtn" type="button" style="margin-top:6px">Record snapshot now</button>
+      </div>
+      <section id="overviewList" class="listSection" style="margin-top:10px">
         <ul id="list"></ul>
-        <label>
-          <input type="checkbox" id="toggleAll" />
-          Unfollow all
-        </label>
-        <button id="unfollowBtn" disabled>Unfollow</button>
+        <div class="rowControls">
+          <label style="display:flex;align-items:center;gap:6px">
+            <input type="checkbox" id="toggleAll" />
+            <span>Unfollow all</span>
+          </label>
+          <button id="unfollowBtn" disabled>Unfollow</button>
+        </div>
+        <div class="progress-wrap" id="progressWrap" style="display:none">
+          <div class="progress-label"><span id="progressText">0%</span><span id="progressCount">0/0</span></div>
+          <div class="progress-track"><div class="progress-bar" id="progressBar"></div></div>
+        </div>
         <p id="unfollowStatus"></p>
       </section>
-    </main>
+    </section>
+
+    <!-- ============ Lists ============ -->
+    <section class="panel" id="panel-lists" style="display:none">
+      <h2>Lists</h2>
+      <div class="subtabs">
+        <button class="subtab" data-list="followers">Followers</button>
+        <button class="subtab" data-list="following">Following</button>
+        <button class="subtab" data-list="mutuals">Mutuals</button>
+        <button class="subtab" data-list="nonFollowers">Non-followers</button>
+        <button class="subtab" data-list="whitelist">Whitelist</button>
+      </div>
+      <div class="toolbar">
+        <input type="text" id="listFilter" placeholder="Search username / name…">
+        <span id="listCount" class="countBadge">0</span>
+      </div>
+      <ul id="list2"></ul>
+      <div id="whitelistControls" style="margin-top:8px">
+        <button id="whitelistAddBtn">Add selected to whitelist</button>
+        <button id="whitelistRemoveBtn" style="margin-left:6px">Remove from whitelist</button>
+        <p id="whitelistStatus"></p>
+      </div>
+      <p id="listStatus"></p>
+    </section>
+
+    <!-- ============ Export ============ -->
+    <section class="panel" id="panel-export" style="display:none">
+      <h2>Export</h2>
+      <p class="hint">Download the current follow graph as CSV or JSON. No new network calls.</p>
+      <div class="exportGrid">
+        <button id="expFollowers" type="button">Followers → CSV</button>
+        <button id="expFollowing" type="button">Following → CSV</button>
+        <button id="expMutuals" type="button">Mutuals → CSV</button>
+        <button id="expNonFollowers" type="button">Non-followers → CSV</button>
+        <button id="expAll" type="button" style="grid-column:1/-1;background:#e1306c">Export all → JSON</button>
+      </div>
+      <p id="exportStatus"></p>
+    </section>
+
+    <!-- ============ Tools ============ -->
+    <section class="panel" id="panel-tools" style="display:none">
+      <h2>Tools</h2>
+      <div class="toolCard">
+        <h3>Who unfollowed me</h3>
+        <p>Compares your current followers to a saved baseline and lists who unfollowed you (and who newly followed).</p>
+        <button id="btnWhoUnfollowed" type="button">Check who unfollowed me</button>
+        <button id="btnSaveBaseline" type="button" style="margin-left:6px">Save baseline now</button>
+        <p id="whoUnfollowedResult"></p>
+      </div>
+      <div class="toolCard">
+        <h3>Inactive-account finder</h3>
+        <p>Lists accounts you follow that haven't posted in N days (uses profile metadata, throttled).</p>
+        <label>Days inactive: <input type="number" id="inactiveDays" value="180" min="1"></label>
+        <button id="btnFindInactive" type="button">Find inactive</button>
+        <p id="inactiveResult"></p>
+        <ul id="inactiveList"></ul>
+      </div>
+      <div class="toolCard">
+        <h3>Follow-back assistant</h3>
+        <p>People who follow you but you don't follow back. Follow them one-by-one or all (capped).</p>
+        <button id="btnFollowBackList" type="button">Show follow-back candidates</button>
+        <button id="btnFollowBackAll" type="button" style="margin-left:6px">Follow all (capped)</button>
+        <p id="followBackResult"></p>
+        <ul id="followBackList"></ul>
+      </div>
+      <div class="toolCard">
+        <h3>Mass follow from list</h3>
+        <p>Paste usernames (one per line) to follow them. Each is resolved to an ID then followed.</p>
+        <textarea id="massFollowUsernames" rows="4" placeholder="user1
+user2
+user3"></textarea>
+        <button id="btnMassFollow" type="button">Follow all (capped)</button>
+        <p id="massFollowResult"></p>
+      </div>
+      <div class="toolCard">
+        <h3>Block / Restrict</h3>
+        <p>Block or restrict an account by username. Use with care — this changes your relationship with that account.</p>
+        <input type="text" id="blockUserInput" placeholder="username">
+        <div class="btnRow">
+          <button id="btnBlockUser" type="button">Block</button>
+          <button id="btnRestrictUser" type="button" style="margin-left:6px">Restrict</button>
+          <button id="btnUnblockUser" type="button" style="margin-left:6px">Unblock</button>
+          <button id="btnUnrestrictUser" type="button" style="margin-left:6px">Unrestrict</button>
+        </div>
+        <p id="blockResult"></p>
+      </div>
+      <div class="toolCard">
+        <h3>Undo last unfollow run</h3>
+        <p>Refollows everyone from the most recent unfollow run (if it happened &lt; 24h ago).</p>
+        <button id="btnUndo" type="button">Undo last unfollow run</button>
+        <p id="undoResult"></p>
+      </div>
+      <p id="toolsStatus"></p>
+    </section>
+
+    <!-- ============ Settings ============ -->
+    <section class="panel" id="panel-settings" style="display:none">
+      <h2>Settings</h2>
+      <div class="settingsGrid">
+        <div class="setting">
+          <label>Hard cap per run <span id="hardCapVal">50</span></label>
+          <input type="range" id="hardCap" min="1" max="100" value="50">
+        </div>
+        <div class="setting">
+          <label>Delay between actions (ms)</label>
+          <input type="range" id="delayMs" min="500" max="5000" value="1200" step="100">
+          <span id="delayVal">1200 ms</span>
+        </div>
+        <div class="setting">
+          <label>Inactive threshold (days)</label>
+          <input type="number" id="settingsInactiveDays" min="1" value="180">
+        </div>
+      </div>
+      <div class="setting" style="margin-top:14px">
+        <label style="display:flex;align-items:center;gap:8px">
+          <input type="checkbox" id="scheduleEnabled" />
+          <span>Enable scheduled actions</span>
+        </label>
+        <div style="margin-top:8px">
+          <label>Action</label>
+          <select id="scheduleAction">
+            <option value="unfollow-non-followers">Unfollow non-followers</option>
+            <option value="follow-back">Follow back new followers</option>
+          </select>
+          <label style="margin-left:10px">Time (HH:MM)</label>
+          <input type="time" id="scheduleTime">
+        </div>
+        <p id="scheduleStatus"></p>
+        <button id="btnSaveSchedule" type="button">Save schedule</button>
+      </div>
+      <div class="setting" style="margin-top:14px">
+        <h3>Data</h3>
+        <button id="btnClearStorage" type="button">Clear all stored data</button>
+        <p id="clearStatus"></p>
+      </div>
+    </section>
+
+    <template id="rowTmpl">
+      <li class="row">
+        <input type="checkbox" class="rowCheck" data-userid="" />
+        <a class="profileLink" href="" target="_blank" rel="noopener noreferrer"></a>
+        <span class="rowMeta"></span>
+      </li>
+    </template>
+
+    <script src="util.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>
