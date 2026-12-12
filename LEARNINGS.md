@@ -121,24 +121,33 @@ document.cookie.match(/(?:^|;\s*)lsd=([^;]+)/)
 - Whitelist filtering happens BEFORE cap application
 
 ### Rate limiting
-- 1.2–2.0s randomized delay between mutations
-- Stop on first 3 consecutive failures or any 429/403
+- 1.2–2.0s randomized delay between mutations (now configurable: `delayMs` setting, jitter = value → value × 1.4)
+- Stop on 3 consecutive failures or any 429/403 — **implemented in v0.5.0**
 - Progress bar + toast notifications during bulk operations
+- Bulk runs execute in chunks of 10 so progress and cancellation are real
 
 ---
 
 ## 5. Testing Strategy (no dependencies)
 
 ### `node:test` (built-in, no npm packages)
-- Pure utility functions: `tests/util.test.js` (32 tests)
-- Page-world functions with mocked `fetch`/`document.cookie`/`window.fb_dtsg`: `tests/page.test.js` (9 tests)
-- Functions extracted from `popup.js` source via brace-matching + `AsyncFunction` constructor
+- Pure utility functions: `tests/util.test.js` (54 tests)
+- Page-world functions with mocked `fetch`/`document.cookie`/`window.fb_dtsg`: `tests/page.test.js` (17 tests)
+- Functions extracted from `src/page-world.js` source via brace-matching + `AsyncFunction` constructor
 - Globals installed per-test, cleaned up after
+- **Static self-containment test**: every injected helper is parsed and checked
+  for free identifiers — a helper that closes over panel state fails the suite
+  before it can fail in production
 
 ### CI/CD
-- `.github/workflows/ci.yml` — GitHub Actions on push/PR
-- Steps: syntax checks (`node --check`), manifest validation, HTML structure check, test suite, icon verification
+- `.github/workflows/ci.yml` — GitHub Actions on push/PR to `master`
+- Steps: syntax checks (`node --check`, now including `src/page-world.js`),
+  manifest validation, HTML structure check (`scripts/check_html.py`, a real
+  stack-based parser — the old inline regex checker reported valid HTML as
+  unclosed), test suite, icon verification, manifest-description length check
 - Local runner: `tests/run.sh`
+- Release packaging: `scripts/package.sh` (manifest.json at the zip root, as
+  the Chrome Web Store requires)
 
 ### Selftest hooks
 - `?selftest=<tool>` on panel URL reports `{ok, ...}` in `document.title`
@@ -200,13 +209,43 @@ document.cookie.match(/(?:^|;\s*)lsd=([^;]+)/)
 
 | Issue | Mitigation |
 |-------|------------|
-| Background vs popup code duplication | Keep `pageGetLists`/`pageUnfollow` in sync manually |
+| Background vs popup code duplication | **Fixed in v0.5.0** — shared `src/page-world.js`, loaded by the panel (`<script>`) and the worker (`importScripts`); a test blocks re-duplication |
 | `fb_dtsg` token rotation | Always read fresh from `window.fb_dtsg` at call time |
-| GraphQL doc_ids may change | Re-capture if mutations start failing |
-| Rate limits (429) | Stop on first 429, surface message to user |
+| GraphQL doc_ids may change | Re-capture if mutations start failing; the Diagnostics panel surfaces which endpoints still answer |
+| Rate limits (429) | Abort the run, surface the reason; stop after 3 consecutive failures |
 | No backend — all state in `chrome.storage.local` | Data cleared on extension uninstall |
 | `lsd` from cookie may be absent | Fall back to `window.lsd.token` |
+| Blocked/Restricted account lists | The old REST endpoints are 404; viewing these lists needs a fresh GraphQL capture (open research spike) |
+| Instagram private API churn | Every endpoint assumption is isolated in `src/page-world.js`; the Diagnostics panel checks them on demand |
 
 ---
 
-*Documented: Sat Nov 07 2026*
+## 10. Update — 2026-12-12 (v0.5.0)
+
+**Architecture change.** Page-world helpers moved from `popup.js` to
+`src/page-world.js` and are shared verbatim with the service worker via
+`importScripts`. The panel and the worker had drifted (the worker's copy of
+`pageGetLists` returned no `mutuals` and no `username`), and — worse — the
+panel's copies closed over panel-side constants, so they failed when actually
+injected.
+
+**The serialization lesson (hard-won).** `chrome.scripting.executeScript`
+serializes the function *source*. Anything the body closes over must exist in
+the page. `DELAY_MIN`/`DELAY_MAX` did not, so every multi-ID run threw a
+`ReferenceError`; `pageBlock()` and friends called `pageGraphqlMutation` by
+free name, so they threw immediately. The mocked tests hid both because they
+installed the missing globals. The fix is now enforced by a static test.
+
+**New capabilities.** Segments (ghosts / inactive / private / churn), daily
+churn timeline from follower ID sets (30-day retention), preview + confirm
+before every bulk action, cancellation, an undo centre, a blocklist, persistent
+selection, import/export, a profile inspector, a diagnostics panel, settings
+sync, and a schedule centre with five actions.
+
+**New safety behaviour.** 429/403 abort, 3-consecutive-failure stop, the
+`delayMs` setting actually consumed, chunked execution so progress and
+cancellation are real, and every bulk action previewed before it runs.
+
+---
+
+*Documented: Sat Nov 07 2026 · Updated: Sat Dec 12 2026*

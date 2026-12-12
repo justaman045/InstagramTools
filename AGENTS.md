@@ -1,112 +1,63 @@
-# InstagramTools — AGENTS.md
+# InstagramTools — agent guide
 
-Free, dependency-free Manifest V3 browser extension that opens in Chrome's
-**side panel** and manages an Instagram follow graph using the user's own
-logged-in web session (no paid API).
+Free Chrome/Edge Manifest V3 extension that opens in Chrome's **side panel** and manages an Instagram follow graph using the user's own logged-in session (no backend, no paid API). Local-only, no git remote, version 0.5.0.
 
-## Layout
+## Project shape
 
-- `manifest.json` — MV3 v0.4.0; permissions `storage`, `activeTab`,
-  `scripting`, `sidePanel`, `alarms`, `notifications`; host access
-  `https://www.instagram.com/*`; `side_panel.default_path = src/popup.html`;
-  background service worker `src/background.js`; no `action.default_popup`.
-- `src/popup.html`, `src/popup.css`, `src/popup.js` — tabbed side panel UI +
-  all logic. Tabs: Overview, Lists, Export, Tools, Settings.
-- `src/background.js` — sets `openPanelOnActionClick`; handles `chrome.alarms`
-  for growth snapshots and scheduled actions.
-- `icons/icon{16,32,48,128}.png`.
-- No content script, no build step, no dependencies.
+- Chrome/Edge Manifest V3 extension in vanilla JavaScript. No `package.json`, lockfile, bundler, build step, lint, or typecheck configuration.
+- Despite the `popup.*` names, the UI is a **side panel** (`manifest.json` → `side_panel.default_path = src/popup.html`), not an action popup. Clicking the toolbar icon opens the panel; profile links open in new tabs so the panel and its state stay mounted.
+- Runtime entrypoints: `src/popup.html` loads `src/util.js`, then `src/page-world.js`, then `src/popup.js`; `src/background.js` is the service worker (it loads the same helpers via `importScripts("page-world.js")`).
+- Persistent data uses `chrome.storage.local`; the active panel tab uses `chrome.storage.session`; optionally `chrome.storage.sync` mirrors **settings only**.
+- There is no content script. `src/popup.js` owns the panel UI; `src/page-world.js` owns the helpers injected into the Instagram tab; `src/background.js` owns alarms and side-panel behaviour.
 
-## How it talks to Instagram
+## The self-containment rule (the #1 way to break this project)
 
-All Instagram calls run in the page's MAIN world via
-`chrome.scripting.executeScript({ world: "MAIN" })` so they can use the
-logged-in session and the page's own `fb_dtsg` action token.
+- An injected `func` is serialized as source and evaluated in the Instagram page. Its body may use only page globals or values passed through `args` — it **cannot close over panel/service-worker variables and cannot call a sibling helper by free name**.
+- `tests/page.test.js` enforces this statically: it extracts every injected helper and fails if the body references an identifier that is not declared inside it, not a parameter, and not a browser global. **Keep all constants (APP_ID, delays, headers) local to each injected body.**
+- Page-world helpers live in `src/page-world.js` **only** — the panel and the worker must never grow separate copies. Duplicated copies already drifted once (different return fields, timeouts, error contracts); a test asserts the panel does not redefine them.
+- Read `fb_dtsg` and the CSRF cookie at call time. A follow/unfollow succeeds only when Instagram confirms the relationship state (`friendship_status.following === true/false`), not merely when HTTP succeeds.
+- `PolarisProfilePageContentQuery` requires a numeric user ID. Resolve usernames from profile HTML (`profilePage_<id>` or `userId`) before using GraphQL queries.
+- GraphQL `doc_id`s are hardcoded in `src/page-world.js` / `src/popup.js`; `LEARNINGS.md` is live-captured discovery history, not the live source — GraphQL IDs can rotate, so re-capture if mutations stop working.
 
-- Reads: `GET /api/v1/friendships/{ds_user_id}/{following|followers}/?count=50&max_id=…`
-  (paginate via `next_max_id`, header `x-ig-app-id: 936619743392459`).
-- Unfollows: `POST /api/v1/friendships/destroy/{userId}/` with `user_id` +
-  `fb_dtsg`, headers `X-CSRFToken`, `X-IG-App-ID`, `X-ASBD-ID`,
-  `X-Requested-With`.
-- Follows: `POST /api/v1/friendships/create/{userId}/` (same headers as
-  unfollow).
-- Block/Unblock/Restrict/Unrestrict: GraphQL `POST /api/graphql` with
-  `doc_id` + `fb_dtsg` (captured live):
-  - block   → `usePolarisBlockManyMutation` doc_id `39536170752648758`,
-    vars `{"target_user_ids":[id]}`
-  - unblock → `usePolarisUnblockMutation` doc_id `28470365199292368`,
-    vars `{"target_user_id":id}`
-  - restrict→ `usePolarisRestrictMutation` doc_id `28678135555209082`,
-    vars `{"target_user_ids":[id]}`
-  - unrestrict→ `usePolarisUnrestrictMutation` doc_id `29456204210646604`,
-    vars `{"target_user_id":id}`
-- Profile metadata: GraphQL `PolarisProfilePageContentQuery` doc_id
-  `40158838120366999` (numeric `id`) + `PolarisProfilePostsQuery` doc_id
-  `29381932311430176` (`username`) for last-post timestamp.
-- Username→id: fetch `/{username}/` and read embedded `profilePage_<id>`.
+## Mutation guardrails
 
-`fb_dtsg` only exists in the page's main world, so calls are injected with
-`chrome.scripting.executeScript({ world: "MAIN" })` from the panel.
-The content-script approach cannot read `window.fb_dtsg` (isolated world) and
-previously caused HTML/non-JSON responses. Do not reintroduce it for writes.
+- Default cap is 50 bulk mutations per run, configurable up to 100. The cap is enforced by **callers**, not by the injected helpers — every new bulk-mutation caller must cap before invoking them.
+- Filter the whitelist before applying the cap, then the blocklist. Panel bulk mutations require an explicit button press; scheduled mutations run only through a user-configured `chrome.alarms` schedule. Preserve the confirmation prompt before clearing stored data.
+- Every bulk path goes through `bulkAction()` in `src/popup.js`: preview → confirm → chunked execution (chunks of 10) → per-item results → run record. Do not bypass it.
+- Helpers abort on HTTP **429/403** and after **3 consecutive failures**, and honour a page-world cancel flag (`window.__IGTOOLS_CANCEL__`, set via `pageSetCancel`). The Settings `delayMs` value **is** consumed (delayMin = setting, delayMax = setting × 1.4).
+- Never persist authentication/session credentials (cookies, CSRF tokens, or action tokens). Local graph/undo records and settings in `chrome.storage.local` are intentional.
+- Daily snapshots store follower **ID sets for 30 days** and counts for **90 days** — do not extend the ID retention without checking `chrome.storage.local` quota.
 
-## UI behavior
+## UI and code traps
 
-- Usernames in the list are `<a target="_blank">` links to
-  `https://www.instagram.com/<username>/`; the checkbox is a separate sibling so
-  clicking the name does not toggle selection.
-- Because the UI lives in the side panel, opening those profile tabs does
-  not unload the panel or re-fetch the follow graph.
+- `showPanel()` must set `style.display = "block"`; clearing inline display leaves panels hidden by `.panel { display: none; }`.
+- Clone list rows from `template.content.firstElementChild`, not the `<template>` element itself.
+- Selection lives in `state.selection` (a Set of user ids) — checkboxes re-render from it, so selection survives re-renders. Do not keep selection in DOM state.
+- `src/util.js` is both a classic browser script and a CommonJS export. Keep top-level named functions and update `module.exports` when adding shared utilities. `src/popup.js` defines its own `isInstagramUrl`, so changing only `util.js` will not affect panel behavior.
+- `ensureReady()` (`src/popup.js`) calls `chrome.runtime.reload()` when `chrome.scripting`/`chrome.sidePanel` are missing, throttled by the `lastReloadAt` storage key (10 s). Expect the extension to self-reload once after an update; reopen the panel.
+- The inactive-account finder checks at most 500 accounts per run, 600 ms apart, with metadata cached in `chrome.storage.local` for 24 h.
+- Undo only refollows an unfollow run younger than 24 h (`isRunUndoable`); scheduled runs are stored in `runs` too, so they are undoable as well.
+- `escapeHtml()` in `src/popup.js` builds its entity strings from `String.fromCharCode` — keep it that way or use a DOM API; do not paste raw entity literals into that file.
 
-## Safety rules
+## Verification
 
-- `HARD_CAP = 50` unfollows per run; configurable in Settings (max 100);
-  enforced in panel and page function.
-- Unfollow only on explicit button press; randomized 1.2–2.0s delay between
-  requests; stop on first 3 consecutive failures.
-- Whitelist protects accounts from being unfollowed.
-- Confirmation dialog before clearing stored data.
+```bash
+# Fast local checks: syntax + HTML validation + all 71 unit tests
+bash tests/run.sh
 
-## Checks
+# Focused suites
+node --test tests/util.test.js
+node --test tests/page.test.js
+node --test --test-name-pattern='pageUnfollow' tests/page.test.js
 
-- `node --check src/popup.js`
-- `node --check src/background.js`
-- `node --check src/util.js`
-- `python3 -c "import json;json.load(open('manifest.json'))"`
-- `bash tests/run.sh` (runs all syntax checks + 41 unit tests)
-- CI: `.github/workflows/ci.yml` runs on every push/PR
+# Structural checks CI also runs
+python3 scripts/check_html.py src/popup.html
+python3 -c "import json; json.load(open('manifest.json'))"
+./scripts/package.sh /tmp/dist     # release zip with manifest.json at the root
+```
 
-## Verified behavior (live session)
-
-- Read flow returns followers/following/non-followers correctly.
-- Unfollow flow returns `friendship_status.following === false` and refreshes
-  counts.
-- Block → `friendship_status.blocking === true`; Unblock → `blocking === false`
-  (captured & replayed live).
-- Restrict → `is_restricted === true`; Unrestrict → `is_restricted === false`
-  (captured & replayed live).
-- Profile metadata via GraphQL returns id, is_private, post counts, last-post
-  timestamp (captured & replayed live).
-- `chrome.sidePanel.getOptions({})` → `{enabled: true, path: "src/popup.html"}`;
-  `getPanelBehavior()` → `{openPanelOnActionClick: true}`.
-- If `manifest.json` changed while the extension is loaded, it must be reloaded
-  once from `chrome://extensions`.
-
-## Implemented tools (v0.4.0)
-
-Overview tab: counts + non-follower list + Unfollow (hard-capped) + growth
-chart + "record snapshot now".
-Lists tab: Followers / Following / Mutuals / Non-followers / Whitelist, with
-search/filter and add/remove-from-whitelist.
-Export tab: per-list CSV + "Export all → JSON".
-Tools tab: Who-unfollowed-me diff, Inactive-account finder, Follow-back
-assistant, Mass follow from pasted usernames, Block/Restrict/Unblock/Unrestrict,
-Undo last unfollow run.
-Settings tab: hard cap, delay, inactive threshold, scheduled actions
-(alarms), clear data.
-
-## Selftest
-
-Append `?selftest=<tool>` to the panel URL; results report in `document.title`
-(readable via `list_browser_tabs` / CDP). Existing: `selftest=panel`,
-`selftest=unfollow`.
+- Tests use Node's built-in runner and mocked cookies/`fetch`; they do not contact Instagram and provide no DOM, storage, service-worker, alarm, or real-injection coverage.
+- `tests/page.test.js` extracts named functions from `src/page-world.js` by brace matching — keep page helpers as top-level named function declarations, or update the extractor and tests together.
+- CI uses Node 24 + Python 3 and targets pushes/PRs to `master`. The manifest `description` must stay ≤ 132 characters (Chrome Web Store limit) — CI checks this.
+- Live verification requires an authenticated `https://www.instagram.com` tab and Chrome 116+. Reload the unpacked extension from `chrome://extensions` after manifest changes.
+- `?selftest=<name>` only enables result reporting in `document.title`; it does not execute the named action. For the unfollow report, press the Unfollow button and then read the title.

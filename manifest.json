@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
   "name": "Instagram Tools",
-  "version": "0.4.0",
-  "description": "Instagram follow-management tools in a persistent side panel: list accounts you follow who haven't followed back, unfollow safely, export, whitelist, block/restrict, and more — using only your own logged-in session.",
+  "version": "0.5.0",
+  "description": "Manage your Instagram follow graph: non-followers, mutuals, whitelists, safe bulk unfollows and exports - all in a side panel.",
+  "minimum_chrome_version": "116",
   "permissions": ["storage", "activeTab", "scripting", "sidePanel", "alarms", "notifications"],
   "host_permissions": ["https://www.instagram.com/*"],
   "background": {

@@ -810,3 +810,300 @@ button:disabled {
     font-size: 18px;
   }
 }
+
+/* ==========================================================================
+   Roadmap additions — segments, selection bar, preview, drawer, activity
+   ========================================================================== */
+
+/* ---------- Churn summary ---------- */
+.churnRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 4px;
+}
+
+.churnChip {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.churnChip b {
+  color: var(--text);
+}
+
+/* ---------- Windowed lists ---------- */
+.windowedList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 320px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.windowedList:empty {
+  display: none;
+}
+
+.windowedList .row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.windowedList .row:last-child {
+  border-bottom: none;
+}
+
+.rowInfo {
+  margin-left: auto;
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface-hover);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.rowInfo:hover {
+  border-color: var(--border-focus);
+  color: var(--primary);
+}
+
+/* ---------- Selection bar ---------- */
+.selectionBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.selectionBar button {
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+.dangerBtn {
+  background: var(--danger) !important;
+  color: #fff !important;
+  border-color: var(--danger) !important;
+}
+
+.dangerBtn:hover {
+  background: var(--danger-hover) !important;
+}
+
+/* ---------- Modal / preview ---------- */
+.modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  padding: 12px;
+}
+
+.modalCard {
+  background: var(--surface);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-hover);
+  padding: 14px;
+  width: 100%;
+  max-width: 420px;
+  max-height: 85vh;
+  overflow-y: auto;
+}
+
+.modalCard h3 {
+  margin-top: 0;
+}
+
+.previewList {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  max-height: 220px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.previewList li {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.previewList li:last-child {
+  border-bottom: none;
+}
+
+.previewList .why {
+  color: var(--text-secondary);
+}
+
+/* ---------- Profile drawer ---------- */
+.drawer {
+  position: fixed;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: min(320px, 92vw);
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  box-shadow: var(--shadow-hover);
+  padding: 12px;
+  z-index: 90;
+  overflow-y: auto;
+}
+
+.drawerHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.drawerHead button {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  line-height: 1;
+  font-size: 16px;
+}
+
+.drawer dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 10px;
+  margin: 0 0 10px;
+}
+
+.drawer dt {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.drawer dd {
+  margin: 0;
+  font-size: 12px;
+  word-break: break-word;
+}
+
+/* ---------- Day picker ---------- */
+.dayPicker {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
+  margin: 10px 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.dayPicker legend {
+  color: var(--text-secondary);
+  font-size: 11px;
+  padding: 0 4px;
+}
+
+.dayPicker label {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+/* ---------- Accessible hidden label ---------- */
+.srLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------- Activity / history rows ---------- */
+#scheduledRuns,
+#snapshotHistory,
+#churnHistory,
+#runsList {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+
+#scheduledRuns li,
+#snapshotHistory li,
+#churnHistory li,
+#runsList li {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 6px 8px;
+  margin-bottom: 6px;
+  background: var(--surface);
+  font-size: 12px;
+}
+
+.historyMeta {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.historyOk {
+  color: var(--success);
+  font-weight: 600;
+}
+
+.historyBad {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+/* ---------- Diagnostics ---------- */
+.diagOk {
+  color: var(--success);
+  font-weight: 600;
+}
+
+.diagBad {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+/* ---------- Focus visibility ---------- */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 1px;
+}

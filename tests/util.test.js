@@ -19,6 +19,18 @@ import {
   parseUsernameInput,
   isoDate,
   extractIdFromProfileHtml,
+  filterByBlocklist,
+  filterIds,
+  isValidUsername,
+  diffIdSets,
+  capIdSnapshots,
+  computeAnalytics,
+  SEGMENTS,
+  applySegment,
+  toCsv,
+  parseImportText,
+  formatTimestamp,
+  summarizeResult,
 } from "../src/util.js";
 
 test("csvField: plain value passes through", () => {
@@ -220,4 +232,171 @@ test("extractIdFromProfileHtml: finds userId fallback", () => {
 test("extractIdFromProfileHtml: no match returns null", () => {
   assert.strictEqual(extractIdFromProfileHtml("<html></html>"), null);
   assert.strictEqual(extractIdFromProfileHtml(null), null);
+});
+
+/* ---------- Safety lists ---------- */
+
+test("filterByBlocklist: removes blocked IDs", () => {
+  assert.deepStrictEqual(filterByBlocklist(["1", "2", "3"], ["2"]), ["1", "3"]);
+});
+
+test("filterByBlocklist: empty blocklist passes everything through", () => {
+  assert.deepStrictEqual(filterByBlocklist(["1", "2"], []), ["1", "2"]);
+});
+
+test("filterIds: whitelist protects first, blocklist removes second", () => {
+  assert.deepStrictEqual(filterIds(["1", "2", "3", "4"], ["2"], ["3"]), ["1", "4"]);
+});
+
+/* ---------- Usernames ---------- */
+
+test("isValidUsername: accepts normal usernames", () => {
+  assert.ok(isValidUsername("justaman045"));
+  assert.ok(isValidUsername("@justaman045"));
+  assert.ok(isValidUsername("a.b_c"));
+});
+
+test("isValidUsername: rejects invalid usernames", () => {
+  assert.ok(!isValidUsername(""));
+  assert.ok(!isValidUsername("has space"));
+  assert.ok(!isValidUsername("bad/char"));
+  assert.ok(!isValidUsername("x".repeat(31)));
+});
+
+/* ---------- Churn ---------- */
+
+test("diffIdSets: reports who left and who joined", () => {
+  const diff = diffIdSets(["1", "2", "3"], ["2", "3", "4"]);
+  assert.deepStrictEqual(diff.unfollowed, ["1"]);
+  assert.deepStrictEqual(diff.newFollowers, ["4"]);
+});
+
+test("diffIdSets: empty previous set reports everyone as new", () => {
+  const diff = diffIdSets([], ["1", "2"]);
+  assert.deepStrictEqual(diff.unfollowed, []);
+  assert.deepStrictEqual(diff.newFollowers, ["1", "2"]);
+});
+
+test("capIdSnapshots: keeps only the most recent days", () => {
+  const snaps = { "2026-01-01": "1", "2026-01-02": "2", "2026-01-03": "3" };
+  assert.deepStrictEqual(Object.keys(capIdSnapshots(snaps, 2)), ["2026-01-02", "2026-01-03"]);
+});
+
+test("computeAnalytics: derives daily deltas and the 7-day summary", () => {
+  const snaps = {
+    "2026-01-01": { followers: 100, following: 90 },
+    "2026-01-02": { followers: 105, following: 92 },
+    "2026-01-03": { followers: 103, following: 92 },
+  };
+  const analytics = computeAnalytics(snaps);
+  assert.strictEqual(analytics.days.length, 3);
+  assert.strictEqual(analytics.days[1].followerDelta, 5);
+  assert.strictEqual(analytics.days[2].followerDelta, -2);
+  assert.strictEqual(analytics.newFollowers7, 5);
+  assert.strictEqual(analytics.lostFollowers7, 2);
+  assert.strictEqual(analytics.latest.followers, 103);
+});
+
+/* ---------- Segments ---------- */
+
+const GRAPH = {
+  followers: [
+    { id: "1", username: "alice", isPrivate: false, pic: "" },
+    { id: "2", username: "bob", isPrivate: true, pic: "p" },
+  ],
+  following: [
+    { id: "2", username: "bob", isPrivate: true, pic: "p" },
+    { id: "3", username: "carol", isPrivate: false, pic: "p" },
+  ],
+  mutuals: [{ id: "2", username: "bob", isPrivate: true, pic: "p" }],
+  nonFollowers: [{ id: "3", username: "carol", isPrivate: false, pic: "p" }],
+};
+
+test("applySegment: nonFollowers segment", () => {
+  const items = applySegment({ data: GRAPH }, "nonFollowers");
+  assert.deepStrictEqual(items.map((u) => u.id), ["3"]);
+});
+
+test("applySegment: notFollowingBack segment", () => {
+  const items = applySegment({ data: GRAPH }, "notFollowingBack");
+  assert.deepStrictEqual(items.map((u) => u.id), ["1"]);
+});
+
+test("applySegment: ghosts segment flags followers with no picture or no posts", () => {
+  // alice has no profile picture -> ghost even though the metadata is unknown
+  const items = applySegment({ data: GRAPH, metaById: {} }, "ghosts");
+  assert.deepStrictEqual(items.map((u) => u.id), ["1"]);
+
+  const withPic = { ...GRAPH, followers: [{ id: "4", username: "dan", isPrivate: false, pic: "p" }] };
+  // has a picture but never posted -> still a ghost
+  assert.deepStrictEqual(
+    applySegment({ data: withPic, metaById: { 4: { postCount: 0 } } }, "ghosts").map((u) => u.id),
+    ["4"]
+  );
+  // has a picture and posts -> not a ghost
+  assert.deepStrictEqual(
+    applySegment({ data: withPic, metaById: { 4: { postCount: 9 } } }, "ghosts"),
+    []
+  );
+});
+
+test("applySegment: inactive segment uses the metadata cache and threshold", () => {
+  const old = Math.floor(Date.now() / 1000) - 400 * 86400;
+  const items = applySegment({ data: GRAPH, metaById: { 3: { postCount: 5, lastPostAt: old } }, inactiveDays: 180 }, "inactive");
+  assert.deepStrictEqual(items.map((u) => u.id), ["3"]);
+});
+
+test("applySegment: churn segments compare consecutive snapshots", () => {
+  const ctx = { data: GRAPH, prevFollowerIds: ["1", "2"], currFollowerIds: ["2"] };
+  assert.deepStrictEqual(applySegment(ctx, "churned").map((u) => u.id), ["1"]);
+  assert.deepStrictEqual(applySegment(ctx, "newFollowers").map((u) => u.id), []);
+});
+
+test("SEGMENTS: every segment has a label and description", () => {
+  assert.ok(SEGMENTS.length > 5);
+  for (const seg of SEGMENTS) {
+    assert.ok(seg.id && seg.label && seg.desc);
+  }
+});
+
+/* ---------- CSV + import ---------- */
+
+test("toCsv: writes a header and quoted values", () => {
+  const csv = toCsv([{ username: "a", note: "x,y" }], ["username", "note"]);
+  assert.strictEqual(csv, "username,note\na,\"x,y\"");
+});
+
+test("parseImportText: parses a plain username list", () => {
+  const result = parseImportText("alice\n@bob\n\ncarol");
+  assert.deepStrictEqual(result.usernames, ["alice", "bob", "carol"]);
+});
+
+test("parseImportText: parses a JSON array", () => {
+  const result = parseImportText(JSON.stringify(["alice", { username: "bob" }]));
+  assert.deepStrictEqual(result.usernames, ["alice", "bob"]);
+  assert.strictEqual(result.format, "json");
+});
+
+test("parseImportText: parses CSV rows and counts skipped lines", () => {
+  const result = parseImportText("alice,extra\nbob,extra\nnot a username!");
+  assert.deepStrictEqual(result.usernames, ["alice", "bob"]);
+  assert.strictEqual(result.skipped, 1);
+});
+
+test("parseImportText: empty input is safe", () => {
+  assert.deepStrictEqual(parseImportText("").usernames, []);
+});
+
+/* ---------- Formatting ---------- */
+
+test("formatTimestamp: returns a dash for missing timestamps", () => {
+  assert.strictEqual(formatTimestamp(null), "—");
+  assert.ok(formatTimestamp(Date.now()).length > 0);
+});
+
+test("summarizeResult: describes success, failure and aborts", () => {
+  assert.strictEqual(summarizeResult({ attempted: 2, succeeded: 2, failed: 0 }).message, "2 of 2 succeeded");
+  const aborted = summarizeResult({ attempted: 3, succeeded: 1, failed: 2, aborted: true, abortedReason: "429" });
+  assert.match(aborted.message, /stopped: 429/);
+  assert.strictEqual(aborted.ok, false);
 });
