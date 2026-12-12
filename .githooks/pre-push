@@ -1,0 +1,8 @@
+#!/bin/bash
+# Local pre-push guard: the same checks CI runs.
+# Enabled via `git config core.hooksPath .githooks` (set in this repo).
+set -euo pipefail
+
+echo "pre-push: running the full check suite…"
+bash tests/run.sh
+echo "pre-push: checks passed"
