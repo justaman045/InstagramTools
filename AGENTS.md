@@ -33,6 +33,9 @@ Free Chrome/Edge Manifest V3 extension that opens in Chrome's **side panel** and
 - `showPanel()` must set `style.display = "block"`; clearing inline display leaves panels hidden by `.panel { display: none; }`.
 - Clone list rows from `template.content.firstElementChild`, not the `<template>` element itself.
 - Selection lives in `state.selection` (a Set of user ids) — checkboxes re-render from it, so selection survives re-renders. Do not keep selection in DOM state.
+- List sorting is `state.sortBy` (`username` | `username-desc` | `private`) applied by `sortItems()` **before** the render-limit slice; the filter runs first, then the sort.
+- Tab shortcuts live in `initNav()`: `Alt`+`1..6` and `Alt`+`[`/`]`. They are suppressed while an `INPUT`/`TEXTAREA`/`SELECT` has focus — keep that guard when adding shortcuts.
+- `renderRuns()` must keep printing per-item failures (`run.failedIds` + `run.usernames`) and the abort reason — a run that stopped silently is the failure mode users cannot debug.
 - `src/util.js` is both a classic browser script and a CommonJS export. Keep top-level named functions and update `module.exports` when adding shared utilities. `src/popup.js` defines its own `isInstagramUrl`, so changing only `util.js` will not affect panel behavior.
 - `ensureReady()` (`src/popup.js`) calls `chrome.runtime.reload()` when `chrome.scripting`/`chrome.sidePanel` are missing, throttled by the `lastReloadAt` storage key (10 s). Expect the extension to self-reload once after an update; reopen the panel.
 - The inactive-account finder checks at most 500 accounts per run, 600 ms apart, with metadata cached in `chrome.storage.local` for 24 h.

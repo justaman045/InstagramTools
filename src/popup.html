@@ -89,6 +89,12 @@
       </div>
       <div class="toolbar">
         <input type="text" id="listFilter" placeholder="Search username / name…" aria-label="Search accounts">
+        <label class="srLabel" for="sortSelect">Sort</label>
+        <select id="sortSelect" aria-label="Sort accounts">
+          <option value="username">Username A–Z</option>
+          <option value="username-desc">Username Z–A</option>
+          <option value="private">Private first</option>
+        </select>
         <span id="listCount" class="countBadge">0</span>
       </div>
       <ul id="list2" class="windowedList" aria-label="Account list"></ul>

@@ -33,6 +33,7 @@ let state = {
   activeList: "nonFollowers",
   segment: "all",
   filter: "",
+  sortBy: "username",
   whitelist: [],
   blocklist: [],
   runs: [],
@@ -392,8 +393,21 @@ function loadMoreRow(onClick, remaining) {
 }
 
 /**
- * Lists tab rendering — segment + subtab + filter aware.
+ * Lists tab rendering — segment + subtab + filter + sort aware.
  */
+function sortItems(items) {
+  const mode = state.sortBy || "username";
+  const copy = items.slice();
+  if (mode === "username-desc") {
+    copy.sort((a, b) => String(b.username || "").localeCompare(String(a.username || "")));
+  } else if (mode === "private") {
+    copy.sort((a, b) => Number(!!b.isPrivate) - Number(!!a.isPrivate) || String(a.username || "").localeCompare(String(b.username || "")));
+  } else {
+    copy.sort((a, b) => String(a.username || "").localeCompare(String(b.username || "")));
+  }
+  return copy;
+}
+
 function renderList(kind) {
   const list = byId("list2");
   if (!list) return;
@@ -417,7 +431,7 @@ function renderList(kind) {
   else if (kind === "mutuals") rawItems = (state.data && state.data.mutuals) || [];
   else if (kind === "nonFollowers") rawItems = (state.data && state.data.nonFollowers) || [];
 
-  const items = filterUsers(rawItems, state.filter || "");
+  const items = sortItems(filterUsers(rawItems, state.filter || ""));
   const visible = items.slice(0, state.renderLimit);
 
   byId("listCount").textContent = items.length;
@@ -784,6 +798,16 @@ function initLists() {
         renderList(state.activeList);
         renderOverviewList();
       }, 150);
+    };
+  }
+
+  const sortSelect = byId("sortSelect");
+  if (sortSelect) {
+    sortSelect.value = state.sortBy || "username";
+    sortSelect.onchange = () => {
+      state.sortBy = sortSelect.value;
+      state.renderLimit = RENDER_LIMIT;
+      renderList(state.activeList);
     };
   }
 
@@ -1269,15 +1293,38 @@ function renderRuns() {
     const li = document.createElement("li");
     const age = Date.now() - run.at;
     const undoable = age <= UNDO_WINDOW_MS;
+    const succeededIds = run.succeededIds || [];
+    const failedIds = run.failedIds || [];
+    const usernames = run.usernames || {};
+
     const title = document.createElement("div");
-    title.innerHTML = `<b>${escapeHtml(run.action === "unfollow" ? "Unfollow" : "Follow")}</b> — ${run.succeededIds.length} ok, ${run.failedIds.length} failed`
+    title.innerHTML = `<b>${escapeHtml(run.action === "unfollow" ? "Unfollow" : "Follow")}</b> — ${succeededIds.length} ok, ${failedIds.length} failed`
       + (run.aborted ? ` <span class="historyBad">stopped</span>` : "");
     li.appendChild(title);
+
     const meta = document.createElement("div");
     meta.className = "historyMeta";
     meta.textContent = formatTimestamp(run.at) + (undoable ? " · undo available" : " · undo expired (24h)");
     li.appendChild(meta);
-    if (undoable) {
+
+    if (run.aborted && run.abortedReason) {
+      const reason = document.createElement("div");
+      reason.className = "historyBad";
+      reason.textContent = "Stopped: " + run.abortedReason;
+      li.appendChild(reason);
+    }
+
+    // Per-item failures: show which accounts did not go through.
+    if (failedIds.length) {
+      const names = failedIds.map((id) => "@" + (usernames[id] || id));
+      const shown = names.slice(0, 10);
+      const failures = document.createElement("div");
+      failures.className = "historyBad";
+      failures.textContent = "Failed: " + shown.join(", ") + (names.length > shown.length ? ` (+${names.length - shown.length} more)` : "");
+      li.appendChild(failures);
+    }
+
+    if (undoable && succeededIds.length) {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.textContent = run.action === "unfollow" ? "Refollow these" : "Unfollow these again";
@@ -1623,9 +1670,37 @@ function showPanel(name) {
   if (name === "tools") renderRuns();
 }
 
+/**
+ * Keyboard navigation: Alt+1..6 switch tabs, Alt+[/] cycle.
+ * Shortcuts are ignored while a text field has focus so typing "alt+1"
+ * in the search box does not jump tabs.
+ */
 function initNav() {
-  document.querySelectorAll(".tab").forEach((t) => {
+  const tabs = [...document.querySelectorAll(".tab")];
+  tabs.forEach((t) => {
     t.onclick = () => showPanel(t.dataset.tab);
+  });
+
+  document.addEventListener("keydown", (ev) => {
+    if (!ev.altKey || ev.ctrlKey || ev.metaKey) return;
+    const target = ev.target;
+    if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+
+    const names = tabs.map((t) => t.dataset.tab);
+    const digit = Number(ev.key);
+    if (digit >= 1 && digit <= names.length) {
+      ev.preventDefault();
+      showPanel(names[digit - 1]);
+      return;
+    }
+    if (ev.key === "[" || ev.key === "]") {
+      ev.preventDefault();
+      const current = Math.max(0, names.indexOf(state.activeTab));
+      const next = ev.key === "]"
+        ? (current + 1) % names.length
+        : (current - 1 + names.length) % names.length;
+      showPanel(names[next]);
+    }
   });
 }
 
@@ -1702,6 +1777,7 @@ async function init() {
   } catch (e) { /* storage may be unavailable on first run */ }
 
   if (state.filter === undefined) state.filter = "";
+  if (!state.sortBy) state.sortBy = "username";
   if (state.snapshots === undefined) state.snapshots = {};
   if (state.idSnapshots === undefined) state.idSnapshots = {};
   if (state.metaCache === undefined) state.metaCache = {};

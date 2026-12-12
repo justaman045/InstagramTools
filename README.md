@@ -13,20 +13,30 @@ profiles in separate tabs — your data is not lost and is not fetched again.
   "Record snapshot now".
 - **Lists** — Followers, Following, Mutuals, Non-followers, Whitelist and
   Blocklist, plus **segments**: ghosts, inactive, private, followers you don't
-  follow, new followers and churned accounts. Searchable, filterable, and the
-  selection survives tab switches and re-renders.
+  follow, new followers and churned accounts. Searchable, sortable
+  (username A–Z / Z–A / private first) and the selection survives tab switches
+  and re-renders.
 - **Export / Import** — any list or the current view to CSV, everything to
   JSON, plus snapshot and selection exports. Import JSON/CSV/plain username
   lists into the whitelist, the blocklist or the mass-follow box.
 - **Tools** — automatic *who unfollowed me* (dated, from daily snapshots),
   inactive-account finder, follow-back assistant, mass follow, block / restrict
   / unblock / unrestrict by username, an **undo centre** (every run is undoable
-  for 24 h) and a **diagnostics** panel that checks whether Instagram's
-  endpoints still answer.
+  for 24 h; the history lists each failed account and why a run stopped) and a
+  **diagnostics** panel that checks whether Instagram's endpoints still answer.
 - **Activity** — scheduled-run history, snapshot history and a churn timeline.
 - **Settings** — hard cap, delay between actions, inactive threshold, scheduled
   actions (with weekday selection and "run now"), optional settings sync, a
   privacy summary and clear-all-stored-data.
+
+### Keyboard shortcuts
+
+| Shortcut | Action |
+|---|---|
+| `Alt` + `1`…`6` | Jump to Overview / Lists / Export / Tools / Activity / Settings |
+| `Alt` + `]` / `Alt` + `[` | Next / previous tab |
+
+Shortcuts are ignored while a text field has focus.
 
 Clicking a username opens that profile in a new tab; the side panel stays open
 and keeps its data. Clicking **i** opens an in-panel inspector with the
@@ -108,6 +118,14 @@ sits at the root of the archive, as the Chrome Web Store requires.
 See [docs/PRIVACY.md](docs/PRIVACY.md). Short version: nothing leaves your
 browser except requests to `instagram.com`, and no session credential is ever
 stored.
+
+### Chrome Web Store readiness
+
+[docs/STORE_LISTING.md](docs/STORE_LISTING.md) holds the store copy, the
+detailed description, prepared answers for the privacy-practices questionnaire,
+the screenshot checklist and the pre-upload release checklist. Publication is
+blocked only on the owner's Google developer account (see the Blockers section
+of that document).
 
 ### Selftest
 

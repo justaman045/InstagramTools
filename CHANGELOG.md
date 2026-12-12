@@ -46,10 +46,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **Preview + confirmation before every bulk mutation**, with whitelist and
   blocklist exclusions and hard-cap skips itemised.
 - **Cancellation** for bulk runs and for the inactive-account finder.
-- **Undo centre** — every run is kept for 24 hours and can be undone.
+- **Undo centre** — every run is kept for 24 hours and can be undone; the run
+  history lists each failed account and the reason a run stopped.
 - **Blocklist** alongside the whitelist (never follow, never auto-target).
 - **Persistent selection** that survives tab switches, searches and re-renders,
   with select-all / none / invert.
+- **Sortable lists** — username A–Z, username Z–A or private accounts first.
+- **Keyboard shortcuts** — `Alt`+`1`…`6` jump between tabs, `Alt`+`[`/`]`
+  cycle; ignored while typing in a text field.
 - **Bulk actions from every list**, not just the Overview tab.
 - **Schedule centre** — run history, "run now", weekday selection and two new
   scheduled actions (snapshot-only, unfollow inactive, mutual cleanup).
@@ -67,6 +71,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   references an identifier that will not exist in the page.
 - **Release packaging** (`scripts/package.sh`) and a CI check for the store's
   manifest-description limit.
+- **Store-readiness documentation** — `docs/STORE_LISTING.md` (listing copy,
+  detailed description, privacy-practices answers, screenshot checklist,
+  pre-upload release checklist) and `docs/PRIVACY.md`.
 
 ## [0.4.0] — 2026-11-07
 
