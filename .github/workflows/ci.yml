@@ -10,24 +10,29 @@ on:
 permissions:
   contents: read
 
+# `queue: max` lets several pushes wait instead of cancelling each other, so
+# EVERY push to master reaches the release job. The default (`queue: single`)
+# cancels the pending run, which would silently drop a release.
+# `cancel-in-progress` is intentionally absent: it is incompatible with
+# `queue: max` and would cancel a release mid-flight.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  queue: max
 
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.x"
 
@@ -69,3 +74,121 @@ jobs:
               raise SystemExit(f"description is {len(desc)} chars; Chrome Web Store allows 132")
           print(f"description OK ({len(desc)} chars)")
           PY
+
+  release:
+    name: Publish release
+    needs: test
+    # Only master pushes (and a manual re-run on master) publish. Pull requests
+    # never create a release.
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Resolve version and build number
+        id: meta
+        run: |
+          set -euo pipefail
+          BASE="$(python3 -c "import json;print(json.load(open('manifest.json'))['version'])")"
+          BUILD="${{ github.run_number }}"
+          FULL="${BASE}.${BUILD}"
+          TAG="v${BASE}-build.${BUILD}"
+          {
+            echo "base=${BASE}"
+            echo "build=${BUILD}"
+            echo "full=${FULL}"
+            echo "tag=${TAG}"
+          } >> "$GITHUB_OUTPUT"
+          echo "Release tag: ${TAG}"
+          echo "Extension version: ${FULL}"
+
+      - name: Stamp the build number into the extension version
+        env:
+          FULL_VERSION: ${{ steps.meta.outputs.full }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os
+          full = os.environ["FULL_VERSION"]
+          with open("manifest.json") as fh:
+              manifest = json.load(fh)
+          manifest["version"] = full
+          with open("manifest.json", "w") as fh:
+              json.dump(manifest, fh, indent=2)
+              fh.write("\n")
+          print(f"manifest version -> {full}")
+          PY
+
+      - name: Build the extension zip
+        run: |
+          set -euo pipefail
+          bash scripts/package.sh dist
+          cp "dist/instagramtools-${{ steps.meta.outputs.full }}.zip" dist/instagramtools.zip
+
+      - name: Verify the zip contents
+        env:
+          FULL_VERSION: ${{ steps.meta.outputs.full }}
+        run: |
+          set -euo pipefail
+          ENTRIES="$(unzip -Z1 dist/instagramtools.zip)"
+          echo "$ENTRIES"
+          echo "$ENTRIES" | grep -qx 'manifest.json' || {
+            echo "manifest.json must sit at the root of the zip"; exit 1; }
+          if echo "$ENTRIES" | grep -qE '^(scripts|tests|docs|\.github|\.githooks)/'; then
+            echo "dev-only files leaked into the release zip"; exit 1
+          fi
+          python3 - <<'PY'
+          import json, os, zipfile
+          expected = os.environ["FULL_VERSION"]
+          with zipfile.ZipFile("dist/instagramtools.zip") as zf:
+              manifest = json.loads(zf.read("manifest.json"))
+          assert manifest["version"] == expected, manifest["version"]
+          print(f"zip manifest version OK ({manifest['version']})")
+          PY
+
+      - name: Upload the build artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: instagramtools-extension
+          path: dist/instagramtools.zip
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish the GitHub release
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          FULL_VERSION: ${{ steps.meta.outputs.full }}
+          BUILD: ${{ steps.meta.outputs.build }}
+        run: |
+          set -euo pipefail
+          NOTES="$(mktemp)"
+          {
+            echo "Instagram Tools ${FULL_VERSION} — build ${BUILD}"
+            echo
+            echo "Automated release built from commit \`${GITHUB_SHA}\`."
+            echo
+            echo "- Extension version: \`${FULL_VERSION}\`"
+            echo "- Asset: \`instagramtools.zip\` — unpack it, then use **Load unpacked** in \`chrome://extensions\`"
+            echo "- Changelog: [CHANGELOG.md](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/${GITHUB_SHA}/CHANGELOG.md)"
+          } > "$NOTES"
+
+          # Create as a draft first: `gh release create <tag> <files>` is not
+          # atomic, and a half-published release would expose a release page
+          # with no downloadable asset.
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --draft --target "$GITHUB_SHA" \
+              --title "Instagram Tools ${FULL_VERSION}" --notes-file "$NOTES"
+          else
+            echo "Release ${TAG} already exists — replacing its asset."
+          fi
+
+          gh release upload "$TAG" dist/instagramtools.zip --clobber
+          gh release edit "$TAG" --draft=false --latest
+          rm -f "$NOTES"
+          echo "Published ${TAG}"

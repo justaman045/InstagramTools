@@ -1,6 +1,6 @@
 # InstagramTools — agent guide
 
-Free Chrome/Edge Manifest V3 extension that opens in Chrome's **side panel** and manages an Instagram follow graph using the user's own logged-in session (no backend, no paid API). Local-only, private git remote, version 0.6.0.
+Free Chrome/Edge Manifest V3 extension that opens in Chrome's **side panel** and manages an Instagram follow graph using the user's own logged-in session (no backend, no paid API). Public git remote (MIT), version 0.6.0 — every green push to `master` publishes a GitHub Release.
 
 ## Project shape
 
@@ -27,6 +27,20 @@ Free Chrome/Edge Manifest V3 extension that opens in Chrome's **side panel** and
 - **Theme + density**: `data-theme` (`system|light|dark`) and `data-density` (`comfortable|compact`) are set on `<html>` by `applyAppearance()` from the stored settings.
 - **Chart**: `renderChart()` draws the growth chart from `state.snapshots`; `state.chartRange` selects 7/30/90 days; the hover handler re-draws and positions `#chartTooltip` using `chartState.geometry`.
 - **Preview harness**: `node scripts/preview.js` renders the panel in Chromium with a stubbed `chrome.*` API and a synthetic 500-account graph. Playwright is *not* a project dependency — install it anywhere and set `IG_PREVIEW_PLAYWRIGHT`, or set `IG_PREVIEW_CHROME` to a local browser.
+
+## The release pipeline (v0.6.0+)
+
+- `.github/workflows/ci.yml` has **two jobs**: `test` (the existing checks) and `release` (`needs: test`). The release job only runs for `push` to `master` or a manual `workflow_dispatch` on `master` — never for pull requests.
+- **Every push to `master` produces a release.** The workflow-level concurrency uses `queue: max` and deliberately has **no `cancel-in-progress`** — the default (`queue: single`) cancels the pending run and would silently drop a release. `queue: max` and `cancel-in-progress: true` are mutually exclusive (workflow validation error), so never add the latter back.
+- **Build number = `github.run_number`.** It is monotonic per workflow and identical across re-runs of the same run, which makes the whole job idempotent: a re-run reuses the same tag and `gh release upload --clobber` replaces the asset.
+- **Tag** `v<manifest-version>-build.<n>` (e.g. `v0.6.0-build.42`); **asset** `instagramtools.zip` (constant name, so `/releases/latest/download/instagramtools.zip` is a stable URL).
+- **The extension version is stamped** to `<manifest-version>.<n>` (e.g. `0.6.0.42`) into the *built* `manifest.json` only — the committed manifest stays `0.6.0`. Chrome allows 1–4 dot-separated integers, each 0–65535, so the 4-part stamp is legal and strictly increasing.
+- **Publish order matters**: `gh release create --draft` → `gh release upload --clobber` → `gh release edit --draft=false --latest`. `gh release create <tag> <files>` is *not* atomic (it creates a draft, uploads, then publishes), so never pass the asset to it directly — a failure mid-way would publish a release page with no downloadable asset.
+- The release job holds `permissions: contents: write`; the `test` job keeps `contents: read`. Auth is the preinstalled `gh` CLI via `GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}`.
+- Third-party actions are **pinned to full commit SHAs** (the version is in a trailing comment). `.github/dependabot.yml` keeps the pins current — do not un-pin them, and do not delete the dependabot config.
+- `scripts/package.sh` ships **only** `manifest.json`, `src/` and `icons/`. The release job asserts that no `scripts/`, `tests/`, `docs/` or `.github/` path leaks into the zip.
+- The repo is **public** (MIT). Never commit secrets, tokens, Notion URLs or absolute local paths — the whole history is public.
+- `master` is **branch-protected**: the `test` check must pass before a pull request merges. Admins are exempt, so direct pushes still work and `.githooks/pre-push` is the real guard on that path.
 
 ## The self-containment rule (the #1 way to break this project)
 
@@ -78,6 +92,14 @@ python3 scripts/check_html.py src/popup.html
 python3 -c "import json; json.load(open('manifest.json'))"
 ./scripts/package.sh /tmp/dist     # release zip with manifest.json at the root
 
+# Simulate the release job locally (stamps the version, builds, renames)
+FULL="0.6.0.999"
+python3 -c "import json;m=json.load(open('manifest.json'));m['version']='$FULL';json.dump(m,open('manifest.json','w'),indent=2)"
+bash scripts/package.sh /tmp/dist
+mv "/tmp/dist/instagramtools-$FULL.zip" /tmp/dist/instagramtools.zip
+git checkout manifest.json          # the committed manifest stays 0.6.0
+unzip -Z1 /tmp/dist/instagramtools.zip
+
 # Dev-only UI preview (needs Playwright installed somewhere)
 node scripts/preview.js --out /tmp/opencode/ig-preview
 ```
@@ -85,6 +107,6 @@ node scripts/preview.js --out /tmp/opencode/ig-preview
 - Tests use Node's built-in runner and mocked cookies/`fetch`; they do not contact Instagram and provide no DOM, storage, service-worker, alarm, or real-injection coverage.
 - `tests/page.test.js` extracts named functions from `src/page-world.js` by brace matching — keep page helpers as top-level named function declarations, or update the extractor and tests together.
 - `tests/ui.test.js` reads `src/popup.html`, `src/popup.css` and `src/popup.js` as text — it does not need a DOM.
-- CI uses Node 24 + Python 3 and targets pushes/PRs to `master`. The manifest `description` must stay ≤ 132 characters (Chrome Web Store limit) — CI checks this.
+- CI uses Node 24 + Python 3 and targets pushes/PRs to `master`. The manifest `description` must stay ≤ 132 characters (Chrome Web Store limit) — CI checks this. CI runs `actions/checkout`, `actions/setup-node`, `actions/setup-python` and `actions/upload-artifact`, all pinned to commit SHAs.
 - Live verification requires an authenticated `https://www.instagram.com` tab and Chrome 116+. Reload the unpacked extension from `chrome://extensions` after manifest changes.
 - `?selftest=<name>` only enables result reporting in `document.title`; it does not execute the named action. For the unfollow report, press the Unfollow button and then read the title.

@@ -3,6 +3,36 @@
 All notable changes to Instagram Tools are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses semantic-ish versioning (`major.minor.patch`).
 
+## [Unreleased]
+
+### Added
+
+- **Automated release pipeline.** Every push to `master` now publishes a
+  GitHub Release, provided CI is green. The release job builds the extension
+  with `scripts/package.sh`, stamps the build number into the extension
+  version and attaches the asset as `instagramtools.zip` — a constant name, so
+  `https://github.com/justaman045/InstagramTools/releases/latest/download/instagramtools.zip`
+  is a stable URL that always serves the newest build.
+- **Build-numbered releases.** Tags are `v<version>-build.<n>` (for example
+  `v0.6.0-build.42`) and the shipped extension version is `<version>.<n>`
+  (for example `0.6.0.42`), so every build is uniquely and monotonically
+  identifiable. The committed `manifest.json` keeps the plain `0.6.0`.
+- **MIT license** (`LICENSE`).
+
+### Changed
+
+- **The repository is now public**, so anyone can download a release build.
+  The full source and its history are visible.
+- CI actions moved from the deprecated Node 20 majors to the Node 24 ones
+  (`checkout` v7, `setup-node` v7, `setup-python` v7, `upload-artifact` v7)
+  and are now pinned to full commit SHAs, with Dependabot keeping the pins
+  current.
+- Workflow concurrency now uses `queue: max` instead of `cancel-in-progress`,
+  so a second push to `master` no longer cancels the first one's release.
+- `master` is branch-protected: the `test` check must pass before a pull
+  request merges. Admins are exempt, so direct pushes still work and the
+  local `.githooks/pre-push` guard remains the real check on that path.
+
 ## [0.6.0] — 2026-12-13
 
 ### Changed

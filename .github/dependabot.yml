@@ -1,0 +1,8 @@
+version: 2
+updates:
+  # The CI/release workflow pins actions to full commit SHAs, so Dependabot is
+  # what keeps those pins current (and security-patched).
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"

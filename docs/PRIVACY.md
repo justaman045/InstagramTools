@@ -1,10 +1,17 @@
 # Privacy Policy — Instagram Tools
 
-**Last updated: 13 December 2026 · Version 0.6.0**
+**Last updated: 14 December 2026 · Version 0.6.0**
 
 Instagram Tools is a free Chrome/Edge extension (Manifest V3) that helps you
 manage your own Instagram follow graph. It is developed and maintained by a
 single individual and has no backend, no third-party API and no paid service.
+
+The extension's source code is **open and public** (MIT licence) at
+<https://github.com/justaman045/InstagramTools>, and every green build of
+`master` is published there as a downloadable zip. Making the code public
+changes nothing about your data: the extension still runs entirely in your
+browser, talks only to Instagram, and stores nothing outside your browser
+profile.
 
 ## What the extension does with your data
 

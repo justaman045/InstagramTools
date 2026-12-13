@@ -6,6 +6,53 @@ Instagram follow graph using your own logged-in session.
 The whole UI opens in Chrome's **side panel**, so it stays open while you browse
 profiles in separate tabs — your data is not lost and is not fetched again.
 
+## Install
+
+### From a release (recommended)
+
+1. Download the latest build:
+   [`instagramtools.zip`](https://github.com/justaman045/InstagramTools/releases/latest/download/instagramtools.zip)
+   — one stable URL that always resolves to the newest release.
+2. Unzip it into a folder of its own, e.g. `~/instagramtools`.
+3. Open `chrome://extensions`, turn on **Developer mode**, then **Load
+   unpacked** → pick that folder.
+4. Open instagram.com and click the extension icon to open the side panel.
+
+Chrome cannot install a `.zip` directly — it has to be unpacked first.
+
+### Updating
+
+Download the new zip, extract it **over the same folder** (overwriting the old
+files), then press **Reload** on the extension's card in `chrome://extensions`.
+The version shown on that card (`0.6.0.<build>`) tells you which build you
+have.
+
+### From source
+
+Clone the repository and select the repository folder in **Load unpacked** —
+the extension then runs straight from the working tree.
+
+Keep Chrome 116 or newer (for the Side Panel API).
+
+## Releases
+
+Every push to `master` publishes a release automatically, provided CI is green.
+
+| | |
+|---|---|
+| Tag | `v<manifest-version>-build.<n>` — e.g. `v0.6.0-build.42` |
+| Asset | `instagramtools.zip` (constant name) |
+| Stable URL | [`/releases/latest/download/instagramtools.zip`](https://github.com/justaman045/InstagramTools/releases/latest/download/instagramtools.zip) |
+| Extension version | `<manifest-version>.<n>` — e.g. `0.6.0.42` |
+
+The build number is the workflow run number: it increases monotonically and
+stays the same across re-runs of the same run. The extension version is
+stamped into the shipped `manifest.json` only — the committed manifest keeps
+the plain `0.6.0`.
+
+`.github/workflows/ci.yml` runs the whole test suite first and publishes only
+if it passes. The zip is also kept as a workflow artifact for 30 days.
+
 ## Tools (v0.6.0)
 
 The panel has a **left icon rail** with four views and a token-driven design
@@ -113,19 +160,12 @@ Themes are `System` / `Light` / `Dark` (`data-theme` on `<html>`) and density
 is `Comfortable` / `Compact` (`data-density`). Both are saved with the other
 settings and sync with them.
 
-### Install
-
-1. Open `chrome://extensions`.
-2. Enable **Developer mode**.
-3. **Load unpacked** → select this repository folder.
-4. Open instagram.com and click the extension icon to open the side panel.
-
-If the extension was already loaded before a manifest change, click **Reload**
-on its card in `chrome://extensions` once. Keep Chrome 116 or newer (for the
-Side Panel API).
+### Building the zip locally
 
 A distributable zip can be built with `scripts/package.sh` — `manifest.json`
-sits at the root of the archive, as the Chrome Web Store requires.
+sits at the root of the archive, as the Chrome Web Store requires. The zip
+contains **only** `manifest.json`, `src/` and `icons/`; the tests, scripts and
+docs never ship with the extension.
 
 ### Permissions
 
@@ -165,7 +205,8 @@ Existing: `selftest=panel`, `selftest=unfollow`.
   fetch/cookies, plus the static self-containment check
 - `node --test tests/ui.test.js` — UI structure guards (id parity, class
   parity, icon resolution, orphan CSS, token discipline)
-- `.github/workflows/ci.yml` — GitHub Actions CI on every push/PR to `master`
+- `.github/workflows/ci.yml` — GitHub Actions CI on every push/PR to `master`;
+  a green run on `master` publishes the release (see [Releases](#releases))
 - Tests never contact Instagram and provide no DOM, storage, service-worker or
   real-injection coverage.
 
@@ -185,3 +226,8 @@ zero dependencies and the test suite uses Node's built-in runner. Point the
 script at an existing install with `IG_PREVIEW_PLAYWRIGHT=/path/to/playwright`,
 or set `IG_PREVIEW_CHROME=/usr/bin/google-chrome` to use a locally installed
 browser instead of Playwright's bundled one.
+
+## License
+
+[MIT](LICENSE) — free to use, copy, modify and redistribute, including
+commercially. The extension itself is also published under the same terms.

@@ -155,7 +155,9 @@ this purpose.
 - [ ] Run `bash tests/run.sh` — syntax, HTML validation and the unit tests.
 - [ ] Run `./scripts/package.sh /tmp/dist` and upload
       `instagramtools-<version>.zip`; **manifest.json must be at the zip root**
-      (the packaging script guarantees this).
+      (the packaging script guarantees this). The same archive is published
+      automatically as `instagramtools.zip` on every green push to `master`,
+      so it can be downloaded from the GitHub release instead of built.
 - [ ] Verify the description is ≤ 132 characters (CI checks this).
 - [ ] Confirm all five screenshots are current and show no real usernames.
 - [ ] Confirm the privacy policy URL is publicly reachable.
@@ -171,9 +173,16 @@ this purpose.
   contact email becomes **immutable** after registration, so use a dedicated
   address rather than a personal one. This is the only thing preventing
   publication — all store-readiness work above is done.
-- **GitHub branch protection is unavailable** on the current plan for a private
-  personal repository, so CI plus a local `.githooks/pre-push` guard is the
-  substitute. See `CHANGELOG.md` and `AGENTS.md`.
+- **GitHub Releases is the current distribution channel.** Until the Store
+  account exists, builds are published automatically on every green push to
+  `master` at
+  <https://github.com/justaman045/InstagramTools/releases/latest/download/instagramtools.zip>.
+  A user downloads the zip, unpacks it and loads it with **Load unpacked**.
+  The repository is public (MIT), so the source is auditable.
+- **Branch protection is now enabled.** It was unavailable while the
+  repository was private; making it public restored it. The `test` check must
+  pass before a pull request merges, and the local `.githooks/pre-push` guard
+  still covers direct pushes by the owner. See `CHANGELOG.md` and `AGENTS.md`.
 - **Live verification is still outstanding** for multi-ID unfollow/follow,
   block/restrict, scheduled runs, 429 abort and undo — those need an
   authenticated Instagram session and cannot be exercised in CI.
