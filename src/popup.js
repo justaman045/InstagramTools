@@ -1,5 +1,5 @@
 /**
- * Instagram Tools — side panel logic.
+ * Instagram Tools — side panel logic (v0.6.0).
  *
  * All Instagram calls run in the page's MAIN world via chrome.scripting so we
  * can use the logged-in session and the page's own `fb_dtsg` action token.
@@ -8,6 +8,12 @@
  * the service worker. Every helper injected with executeScript must be
  * self-contained — see the rule at the top of page-world.js and the static
  * enforcement test in tests/page.test.js.
+ *
+ * UI contract (see AGENTS.md):
+ *   - `.tab`   → the four rail views (home / lists / tools / settings)
+ *   - `.panel` → the view containers; `showPanel()` sets `style.display = "block"`
+ *   - `.subtab`→ the inner tabs inside Home (overview / activity)
+ *   - `.row*`  → list rows built from `template#rowTmpl`
  */
 
 const HARD_CAP = 50;
@@ -24,14 +30,29 @@ const STORAGE_KEYS = [
   "followerSnapshot", "settings", "metaCache", "lastScheduledResult", "accountIndex",
 ];
 
+const PANEL_TITLES = {
+  home: "Home",
+  lists: "Lists",
+  tools: "Tools",
+  settings: "Settings",
+};
+
+const SEGMENT_GROUPS = {
+  graph: "Follow graph",
+  insight: "Insights",
+  churn: "Churn",
+  safety: "Safety lists",
+};
+
 const selftest = new URLSearchParams(location.search).get("selftest");
 
 let state = {
   data: null,
   tabId: null,
-  activeTab: "overview",
+  activeTab: "home",
+  homeSection: "overview",
   activeList: "nonFollowers",
-  segment: "all",
+  segment: "nonFollowers",
   filter: "",
   sortBy: "username",
   whitelist: [],
@@ -48,7 +69,11 @@ let state = {
   cancelRequested: false,
   drawerUser: null,
   renderLimit: RENDER_LIMIT,
+  chartRange: 30,
 };
+
+/** Chart scratch state — the hover handler needs the last drawn geometry. */
+const chartState = { keys: [], snaps: {}, geometry: null, hover: -1 };
 
 /* ------------------------------------------------------------------ */
 /* Small helpers                                                       */
@@ -71,6 +96,18 @@ function setField(id, text, cls) {
   if (el) { el.textContent = text; if (cls) el.className = cls; else el.className = ""; }
 }
 
+/** Same as setField but with a spinner in front of the text. */
+function setFieldBusy(id, text) {
+  const el = byId(id);
+  if (!el) return;
+  el.className = "";
+  el.textContent = "";
+  const spinner = document.createElement("span");
+  spinner.className = "spinner";
+  el.appendChild(spinner);
+  el.appendChild(document.createTextNode(" " + text));
+}
+
 let toastTimer = null;
 
 function showToast(text, type = "info", duration = 3000) {
@@ -78,7 +115,7 @@ function showToast(text, type = "info", duration = 3000) {
   if (!container) return;
   const toast = document.createElement("div");
   toast.className = "toast " + type;
-  toast.innerHTML = '<span class="spinner" style="width:14px;height:14px;border-width:2px;display:none"></span>' + text;
+  toast.textContent = text;
   container.appendChild(toast);
   toast.offsetHeight;
   if (toastTimer) clearTimeout(toastTimer);
@@ -133,6 +170,94 @@ async function runInPage(tabId, func, args) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Shared UI primitives                                                */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Avatar for an account: the real Instagram profile picture when available,
+ * with a deterministic gradient + initials fallback when the image is
+ * missing or fails to load.
+ */
+function avatarEl(user) {
+  const name = (user && (user.username || user.id)) || "";
+  const wrap = document.createElement("span");
+  wrap.className = "avatar";
+  wrap.setAttribute("aria-hidden", "true");
+  wrap.style.setProperty("--avatar-hue", String(avatarHue(name)));
+  wrap.textContent = avatarInitials(name);
+  const pic = user && user.pic;
+  if (pic) {
+    const img = document.createElement("img");
+    img.className = "avatarImg";
+    img.src = pic;
+    img.alt = "";
+    img.loading = "lazy";
+    img.addEventListener("error", () => {
+      if (img.parentNode) img.parentNode.removeChild(img);
+    }, { once: true });
+    wrap.appendChild(img);
+  }
+  return wrap;
+}
+
+/**
+ * Render an empty state into a list or block container.
+ */
+function renderEmpty(container, opts) {
+  if (!container) return;
+  const o = opts || {};
+  container.innerHTML = "";
+  const box = document.createElement(container.tagName === "UL" ? "li" : "div");
+  box.className = "emptyState";
+  const icon = document.createElement("span");
+  icon.className = "emptyIcon";
+  icon.innerHTML = '<svg aria-hidden="true"><use href="#' + (o.icon || "i-inbox") + '"></use></svg>';
+  box.appendChild(icon);
+  const title = document.createElement("p");
+  title.className = "emptyTitle";
+  title.textContent = o.title || "Nothing here yet";
+  box.appendChild(title);
+  if (o.text) {
+    const text = document.createElement("p");
+    text.className = "emptyText";
+    text.textContent = o.text;
+    box.appendChild(text);
+  }
+  if (o.actionLabel && typeof o.onAction === "function") {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn";
+    btn.textContent = o.actionLabel;
+    btn.onclick = o.onAction;
+    box.appendChild(btn);
+  }
+  container.appendChild(box);
+}
+
+/**
+ * Render shimmering placeholder rows while data is loading.
+ */
+function renderSkeleton(container, count) {
+  if (!container) return;
+  container.innerHTML = "";
+  const total = count || 6;
+  for (let i = 0; i < total; i++) {
+    const row = document.createElement(container.tagName === "UL" ? "li" : "div");
+    row.className = "skeletonRow";
+    const avatar = document.createElement("span");
+    avatar.className = "skeleton skeletonAvatar";
+    const line = document.createElement("span");
+    line.className = "skeleton skeletonLine";
+    const short = document.createElement("span");
+    short.className = "skeleton skeletonLine skeletonLineShort";
+    row.appendChild(avatar);
+    row.appendChild(line);
+    row.appendChild(short);
+    container.appendChild(row);
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /* Storage                                                             */
 /* ------------------------------------------------------------------ */
 
@@ -155,8 +280,9 @@ async function loadState() {
   state.scheduledRuns = stored.lastScheduledResult || [];
   state.followerSnapshot = stored.followerSnapshot || null;
   if (stored.settings) state.settings = stored.settings;
-  const activeTab = await new Promise((res) => chrome.storage.session.get("activeTab", (v) => res(v.activeTab || "overview")));
-  state.activeTab = activeTab;
+  const session = await new Promise((res) => chrome.storage.session.get(["activeTab", "homeSection"], (v) => res(v || {})));
+  if (session.activeTab) state.activeTab = session.activeTab;
+  if (session.homeSection) state.homeSection = session.homeSection;
   await maybeSyncSettings();
 }
 
@@ -181,8 +307,31 @@ function currentSettings() {
     delayMs: Math.max(500, Math.min(5000, parseInt(s.delayMs, 10) || DELAY_MIN_DEFAULT)),
     inactiveDays: Math.max(1, parseInt(s.inactiveDays, 10) || 180),
     syncEnabled: !!s.syncEnabled,
+    theme: ["light", "dark", "system"].includes(s.theme) ? s.theme : "system",
+    density: s.density === "compact" ? "compact" : "comfortable",
     schedule: s.schedule || { enabled: false, action: "unfollow-non-followers", when: null, days: [0, 1, 2, 3, 4, 5, 6] },
   };
+}
+
+/**
+ * Merge a patch into the stored settings and persist it.
+ */
+async function persistSettings(patch) {
+  const settings = Object.assign({}, currentSettings(), patch || {}, { updatedAt: Date.now() });
+  await saveState({ settings });
+  state.settings = settings;
+  return settings;
+}
+
+/**
+ * Apply the theme + density preferences to the document root.
+ */
+function applyAppearance() {
+  const s = currentSettings();
+  const root = document.documentElement;
+  if (s.theme === "light" || s.theme === "dark") root.setAttribute("data-theme", s.theme);
+  else root.removeAttribute("data-theme");
+  root.setAttribute("data-density", s.density);
 }
 
 /**
@@ -243,8 +392,8 @@ async function maybeSyncSettings() {
 function selectedUsers() {
   if (!state.data) return [];
   const all = (state.data.followers || []).concat(state.data.following || []);
-  const byId = new Map(all.map((u) => [u.id, u]));
-  return [...state.selection].map((id) => byId.get(id)).filter(Boolean);
+  const byIdMap = new Map(all.map((u) => [u.id, u]));
+  return [...state.selection].map((id) => byIdMap.get(id)).filter(Boolean);
 }
 
 function updateSelectionUi() {
@@ -263,9 +412,14 @@ function updateSelectionUi() {
       cb.checked = state.selection.has(cb.dataset.userId);
     });
   }
-  for (const id of ["selFollowBtn", "selUnfollowBtn", "selWhitelistBtn", "selBlocklistBtn", "selExportBtn", "whitelistOverviewBtn"]) {
+  for (const id of ["selFollowBtn", "selUnfollowBtn", "selWhitelistBtn", "selBlocklistBtn", "selExportBtn", "whitelistOverviewBtn", "unfollowBtn"]) {
     const btn = byId(id);
     if (btn) btn.disabled = count === 0;
+  }
+  const bar = byId("selectionBar");
+  if (bar) {
+    bar.classList.toggle("isVisible", count > 0);
+    bar.setAttribute("aria-hidden", count > 0 ? "false" : "true");
   }
 }
 
@@ -275,7 +429,7 @@ function setSelection(ids) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Segments                                                            */
+/* Views (the unified Lists picker)                                    */
 /* ------------------------------------------------------------------ */
 
 function previousFollowerIds() {
@@ -300,16 +454,35 @@ function segmentContext() {
     inactiveDays: currentSettings().inactiveDays,
     prevFollowerIds: previousFollowerIds(),
     currFollowerIds: currentFollowerIds(),
+    whitelist: state.whitelist || [],
+    blocklist: state.blocklist || [],
   };
 }
 
+/**
+ * The accounts in the currently selected view. One picker drives this — the
+ * old split between `state.segment` and `state.activeList` is gone.
+ */
 function segmentItems() {
-  if (state.segment === "all") return applySegment(segmentContext(), "all");
-  return applySegment(segmentContext(), state.segment);
+  return applySegment(segmentContext(), state.segment || "all");
+}
+
+/**
+ * Switch the active view and re-render.
+ */
+function setView(viewId) {
+  state.segment = viewId;
+  state.activeList = viewId; // derived mirror kept for compatibility
+  state.renderLimit = RENDER_LIMIT;
+  const seg = SEGMENTS.find((s) => s.id === viewId);
+  setField("segmentDesc", seg ? seg.desc : "");
+  const select = byId("segmentSelect");
+  if (select) select.value = viewId;
+  renderList();
 }
 
 /* ------------------------------------------------------------------ */
-/* Rendering — counts, churn, chart                                    */
+/* Rendering — counts, churn, rows                                     */
 /* ------------------------------------------------------------------ */
 
 function renderCounts(data) {
@@ -319,6 +492,11 @@ function renderCounts(data) {
   byId("countNonFollowers").textContent = (data.nonFollowers || []).length;
   const help = byId("listHelp");
   if (help) help.textContent = data.username ? `Accounts @${data.username} follows that don't follow back.` : "Accounts you follow that have not followed back.";
+  const account = byId("accountBtn");
+  if (account && data.username) {
+    account.textContent = "@" + data.username;
+    account.title = "Logged in as @" + data.username;
+  }
 }
 
 function renderChurnSummary() {
@@ -329,6 +507,80 @@ function renderChurnSummary() {
   set("churnNet7", analytics.net7 > 0 ? "+" + analytics.net7 : analytics.net7);
 }
 
+/**
+ * The small status line under a username.
+ */
+function rowMetaFor(user) {
+  if (state.whitelist.includes(user.id)) return { text: "whitelisted", cls: "whitelisted" };
+  if (state.blocklist.includes(user.id)) return { text: "blocked", cls: "blocked" };
+  if (user.isPrivate) return { text: "private", cls: "private" };
+  if (user.fullName) return { text: user.fullName, cls: "" };
+  return { text: "", cls: "" };
+}
+
+/**
+ * Build one account row from `template#rowTmpl`.
+ */
+function buildRow(user, opts) {
+  const o = opts || {};
+  const li = byId("rowTmpl").content.firstElementChild.cloneNode(true);
+  const cb = li.querySelector(".rowCheck");
+  if (o.checkClass) cb.className = o.checkClass;
+  cb.checked = state.selection.has(user.id);
+  cb.dataset.userId = user.id;
+  cb.setAttribute("aria-label", "Select " + (user.username || user.id));
+  cb.onchange = () => {
+    if (cb.checked) state.selection.add(user.id); else state.selection.delete(user.id);
+    updateSelectionUi();
+  };
+
+  const placeholder = li.querySelector(".avatar");
+  if (placeholder) placeholder.replaceWith(avatarEl(user));
+
+  const link = li.querySelector(".profileLink");
+  if (link) {
+    link.href = "https://www.instagram.com/" + encodeURIComponent(user.username || user.id) + "/";
+    link.textContent = user.username || user.id;
+  }
+
+  const meta = li.querySelector(".rowMeta");
+  const metaInfo = o.meta || rowMetaFor(user);
+  if (meta) {
+    meta.textContent = metaInfo.text;
+    if (metaInfo.cls) meta.classList.add(metaInfo.cls);
+  }
+
+  const info = li.querySelector(".rowInfo");
+  if (info) {
+    info.onclick = (ev) => {
+      ev.stopPropagation();
+      inspectUser(user.id);
+    };
+  }
+
+  li.onclick = (ev) => {
+    if (ev.target === cb) return;
+    if (link && link.contains(ev.target)) return;
+    if (info && info.contains(ev.target)) return;
+    cb.checked = !cb.checked;
+    cb.onchange();
+  };
+
+  return li;
+}
+
+function loadMoreRow(onClick, remaining) {
+  const li = document.createElement("li");
+  li.className = "loadMoreRow";
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "loadMore";
+  btn.textContent = `Load ${Math.min(remaining, RENDER_LIMIT)} more (${remaining} hidden)`;
+  btn.onclick = onClick;
+  li.appendChild(btn);
+  return li;
+}
+
 function renderOverviewList() {
   const list = byId("list");
   if (!list || !state.data) return;
@@ -337,41 +589,20 @@ function renderOverviewList() {
   const items = filterUsers(rawItems, state.filter || "");
   const visible = items.slice(0, state.renderLimit);
 
+  if (!items.length) {
+    renderEmpty(list, {
+      icon: "i-check",
+      title: "Nobody left",
+      text: "Every account you follow follows you back. Nothing to clean up here.",
+    });
+    updateSelectionUi();
+    return;
+  }
+
   for (const user of visible) {
-    const li = document.createElement("li");
-    li.className = "row";
-    const cb = document.createElement("input");
-    cb.type = "checkbox";
-    cb.className = "nonFollowerCheck";
-    cb.dataset.userId = user.id;
-    cb.setAttribute("aria-label", "Select " + (user.username || user.id));
-    cb.checked = state.selection.has(user.id);
+    const li = buildRow(user, { checkClass: "nonFollowerCheck" });
+    const cb = li.querySelector(".nonFollowerCheck");
     if (state.whitelist.includes(user.id)) cb.disabled = true;
-    cb.onchange = () => {
-      if (cb.checked) state.selection.add(user.id); else state.selection.delete(user.id);
-      updateSelectionUi();
-    };
-    li.appendChild(cb);
-    const link = document.createElement("a");
-    link.className = "profileLink";
-    link.href = "https://www.instagram.com/" + encodeURIComponent(user.username || user.id) + "/";
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    link.textContent = user.username || user.id;
-    li.appendChild(link);
-    const meta = document.createElement("span");
-    meta.className = "rowMeta";
-    if (state.whitelist.includes(user.id)) meta.textContent = "whitelisted";
-    else if (state.blocklist.includes(user.id)) meta.textContent = "blocked";
-    else if (user.isPrivate) meta.textContent = "private";
-    li.appendChild(meta);
-    const info = document.createElement("button");
-    info.type = "button";
-    info.className = "rowInfo";
-    info.title = "Inspect account";
-    info.textContent = "i";
-    info.onclick = () => inspectUser(user.id);
-    li.appendChild(info);
     list.appendChild(li);
   }
 
@@ -381,19 +612,8 @@ function renderOverviewList() {
   updateSelectionUi();
 }
 
-function loadMoreRow(onClick, remaining) {
-  const li = document.createElement("li");
-  li.className = "row";
-  const btn = document.createElement("button");
-  btn.type = "button";
-  btn.textContent = `Load ${Math.min(remaining, RENDER_LIMIT)} more (${remaining} hidden)`;
-  btn.onclick = onClick;
-  li.appendChild(btn);
-  return li;
-}
-
 /**
- * Lists tab rendering — segment + subtab + filter + sort aware.
+ * Lists rendering — unified view picker + filter + sort aware.
  */
 function sortItems(items) {
   const mode = state.sortBy || "username";
@@ -408,63 +628,33 @@ function sortItems(items) {
   return copy;
 }
 
-function renderList(kind) {
+function renderList() {
   const list = byId("list2");
   if (!list) return;
   list.innerHTML = "";
-  let rawItems = [];
-
-  if (state.segment !== "all") {
-    rawItems = segmentItems();
-  } else if (kind === "whitelist") {
-    rawItems = (state.whitelist || []).map((id) => {
-      const u = (state.data && (state.data.following || []).find((x) => x.id === id));
-      return u || { id, username: id, fullName: "" };
-    });
-  } else if (kind === "blocklist") {
-    rawItems = (state.blocklist || []).map((id) => {
-      const u = (state.data && (state.data.following || []).find((x) => x.id === id));
-      return u || { id, username: id, fullName: "" };
-    });
-  } else if (kind === "followers") rawItems = (state.data && state.data.followers) || [];
-  else if (kind === "following") rawItems = (state.data && state.data.following) || [];
-  else if (kind === "mutuals") rawItems = (state.data && state.data.mutuals) || [];
-  else if (kind === "nonFollowers") rawItems = (state.data && state.data.nonFollowers) || [];
-
+  const rawItems = segmentItems();
   const items = sortItems(filterUsers(rawItems, state.filter || ""));
   const visible = items.slice(0, state.renderLimit);
 
-  byId("listCount").textContent = items.length;
+  const count = byId("listCount");
+  if (count) count.textContent = items.length;
 
-  for (const user of visible) {
-    const li = byId("rowTmpl").content.firstElementChild.cloneNode(true);
-    const cb = li.querySelector(".rowCheck");
-    cb.checked = state.selection.has(user.id);
-    cb.dataset.userId = user.id;
-    cb.setAttribute("aria-label", "Select " + (user.username || user.id));
-    cb.onchange = () => {
-      if (cb.checked) state.selection.add(user.id); else state.selection.delete(user.id);
-      updateSelectionUi();
-    };
-    const link = li.querySelector(".profileLink");
-    link.href = "https://www.instagram.com/" + encodeURIComponent(user.username || user.id) + "/";
-    link.textContent = user.username || user.id;
-    const meta = li.querySelector(".rowMeta");
-    if (kind === "whitelist") meta.textContent = "whitelisted";
-    else if (kind === "blocklist") meta.textContent = "blocked";
-    else if (state.whitelist.includes(user.id)) meta.textContent = "whitelisted";
-    else if (user.isPrivate) meta.textContent = "private";
-    const info = li.querySelector(".rowInfo");
-    if (info) info.onclick = () => inspectUser(user.id);
-    li.onclick = (ev) => {
-      if (ev.target === cb || ev.target === link || (info && ev.target === info)) return;
-      cb.checked = !cb.checked;
-      cb.onchange();
-    };
-    list.appendChild(li);
+  if (!items.length) {
+    const seg = SEGMENTS.find((s) => s.id === state.segment);
+    renderEmpty(list, {
+      icon: "i-inbox",
+      title: "No accounts in this view",
+      text: seg ? seg.desc + "." : "Pick another view from the list above.",
+    });
+    updateSelectionUi();
+    return;
   }
 
-  if (items.length > visible.length) list.appendChild(loadMoreRow(() => { state.renderLimit += RENDER_LIMIT; renderList(kind); }, items.length - visible.length));
+  for (const user of visible) {
+    list.appendChild(buildRow(user));
+  }
+
+  if (items.length > visible.length) list.appendChild(loadMoreRow(() => { state.renderLimit += RENDER_LIMIT; renderList(); }, items.length - visible.length));
   updateSelectionUi();
 }
 
@@ -473,47 +663,225 @@ function renderAll() {
   renderCounts(state.data);
   renderChurnSummary();
   renderOverviewList();
-  renderList(state.activeList);
+  renderList();
+  renderChart();
 }
 
-function drawGrowthChart(keys, snaps, canvas) {
+/* ------------------------------------------------------------------ */
+/* Growth chart                                                        */
+/* ------------------------------------------------------------------ */
+
+function cssVar(name, fallback) {
+  const value = getComputedStyle(document.documentElement).getPropertyValue(name);
+  return (value && value.trim()) || fallback || "gray";
+}
+
+/**
+ * Draw the follower/following chart for the selected range.
+ */
+function renderChart() {
+  const canvas = byId("growthChart");
   if (!canvas) return;
+  const wrap = byId("chartWrap");
+  const snaps = capSnapshots(state.snapshots || {});
+  const allKeys = Object.keys(snaps).sort();
+  const range = state.chartRange || 30;
+  const keys = allKeys.slice(-range);
+  chartState.keys = keys;
+  chartState.snaps = snaps;
+  chartState.hover = -1;
+
+  if (wrap) wrap.style.display = keys.length ? "block" : "none";
   const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+
   const dpr = window.devicePixelRatio || 1;
-  const w = canvas.parentElement.clientWidth || 260;
-  canvas.width = w * dpr;
-  canvas.height = 110 * dpr;
-  ctx.scale(dpr, dpr);
-  canvas.style.width = w + "px";
-  canvas.style.height = "110px";
-  ctx.clearRect(0, 0, w, 110);
+  const width = Math.max(180, (canvas.parentElement && canvas.parentElement.clientWidth) || 300);
+  const height = 148;
+  canvas.width = Math.floor(width * dpr);
+  canvas.height = Math.floor(height * dpr);
+  canvas.style.width = width + "px";
+  canvas.style.height = height + "px";
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, width, height);
   if (!keys.length) return;
-  const follow = keys.map((k) => snaps[k].followers);
-  const following = keys.map((k) => snaps[k].following);
-  const max = Math.max(...follow, ...following) || 1;
-  const pad = 30;
-  ctx.font = "10px sans-serif";
-  ctx.fillStyle = "#8e8e8e";
-  ctx.fillText(String(max), 2, 12);
-  ctx.fillText("0", 2, 102);
-  const series = [
-    { color: "#0095f6", data: follow, label: "Followers" },
-    { color: "#e1306c", data: following, label: "Following" },
-  ];
-  for (const s of series) {
+
+  const followers = keys.map((k) => (snaps[k] || {}).followers || 0);
+  const following = keys.map((k) => (snaps[k] || {}).following || 0);
+  const max = Math.max(...followers, ...following, 1);
+  const padL = 36;
+  const padR = 8;
+  const padT = 10;
+  const padB = 20;
+  const plotW = Math.max(10, width - padL - padR);
+  const plotH = Math.max(10, height - padT - padB);
+  const xAt = (i) => padL + (keys.length === 1 ? plotW / 2 : (i / (keys.length - 1)) * plotW);
+  const yAt = (v) => padT + plotH - (v / max) * plotH;
+  chartState.geometry = { xAt, yAt, padT, padB, plotW, plotH, width, height };
+
+  const lineColor = cssVar("--line-1", "gray");
+  const inkColor = cssVar("--ink-400", "gray");
+  const accent = cssVar("--accent", "gray");
+  const info = cssVar("--info", "gray");
+
+  ctx.font = "10px system-ui, sans-serif";
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "right";
+  ctx.strokeStyle = lineColor;
+  ctx.fillStyle = inkColor;
+  ctx.lineWidth = 1;
+  for (let g = 0; g <= 3; g++) {
+    const value = Math.round((max / 3) * g);
+    const y = yAt(value);
     ctx.beginPath();
-    ctx.strokeStyle = s.color;
-    ctx.lineWidth = 2;
+    ctx.moveTo(padL, y);
+    ctx.lineTo(padL + plotW, y);
+    ctx.stroke();
+    ctx.fillText(String(value), padL - 6, y);
+  }
+
+  // Filled area under the follower line.
+  ctx.beginPath();
+  for (let i = 0; i < keys.length; i++) {
+    const x = xAt(i);
+    const y = yAt(followers[i]);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.save();
+  ctx.lineTo(xAt(keys.length - 1), padT + plotH);
+  ctx.lineTo(xAt(0), padT + plotH);
+  ctx.closePath();
+  const gradient = ctx.createLinearGradient(0, padT, 0, padT + plotH);
+  gradient.addColorStop(0, accent);
+  gradient.addColorStop(1, "transparent");
+  ctx.globalAlpha = 0.22;
+  ctx.fillStyle = gradient;
+  ctx.fill();
+  ctx.restore();
+
+  const strokeSeries = (data, color) => {
+    ctx.beginPath();
     for (let i = 0; i < keys.length; i++) {
-      const x = pad + (i / Math.max(keys.length - 1, 1)) * (w - pad - 30);
-      const y = 102 - (s.data[i] / max) * 80;
+      const x = xAt(i);
+      const y = yAt(data[i]);
       if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     }
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.lineJoin = "round";
     ctx.stroke();
+  };
+  strokeSeries(followers, accent);
+  strokeSeries(following, info);
+
+  // X axis labels.
+  ctx.fillStyle = inkColor;
+  ctx.textBaseline = "alphabetic";
+  ctx.textAlign = "left";
+  ctx.fillText(keys[0].slice(5), padL, height - 6);
+  ctx.textAlign = "right";
+  ctx.fillText(keys[keys.length - 1].slice(5), padL + plotW, height - 6);
+
+  if (chartState.hover >= 0 && chartState.hover < keys.length) drawChartCrosshair(ctx, keys[keys.length - 1]);
+}
+
+function drawChartCrosshair(ctx) {
+  const g = chartState.geometry;
+  if (!g || chartState.hover < 0) return;
+  const i = chartState.hover;
+  const x = g.xAt(i);
+  const snap = chartState.snaps[chartState.keys[i]] || {};
+  ctx.save();
+  ctx.strokeStyle = cssVar("--line-2", "gray");
+  ctx.lineWidth = 1;
+  ctx.setLineDash([3, 3]);
+  ctx.beginPath();
+  ctx.moveTo(x, g.padT);
+  ctx.lineTo(x, g.padT + g.plotH);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = cssVar("--accent", "gray");
+  ctx.beginPath();
+  ctx.arc(x, g.yAt(snap.followers || 0), 3.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Show the tooltip for the hovered data point.
+ */
+function showChartTooltip(index) {
+  const tip = byId("chartTooltip");
+  const g = chartState.geometry;
+  if (!tip || !g) return;
+  if (index < 0 || !chartState.keys[index]) {
+    tip.classList.remove("isVisible");
+    return;
   }
-  ctx.fillStyle = "#8e8e8e";
-  ctx.fillText(keys[0], pad, 118);
-  ctx.fillText(keys[keys.length - 1], w - 40 - 8 * keys[keys.length - 1].length, 118);
+  const key = chartState.keys[index];
+  const snap = chartState.snaps[key] || {};
+  tip.innerHTML = "";
+  const date = document.createElement("div");
+  date.textContent = key;
+  const values = document.createElement("div");
+  const followers = document.createElement("b");
+  followers.textContent = String(snap.followers || 0);
+  values.appendChild(followers);
+  values.appendChild(document.createTextNode(" followers · "));
+  const following = document.createElement("b");
+  following.textContent = String(snap.following || 0);
+  values.appendChild(following);
+  values.appendChild(document.createTextNode(" following"));
+  tip.appendChild(date);
+  tip.appendChild(values);
+  tip.style.left = g.xAt(index) + "px";
+  tip.style.top = Math.max(16, g.yAt(snap.followers || 0) - 6) + "px";
+  tip.classList.add("isVisible");
+}
+
+function handleChartMove(ev) {
+  const canvas = byId("growthChart");
+  const g = chartState.geometry;
+  if (!canvas || !g || !chartState.keys.length) return;
+  const rect = canvas.getBoundingClientRect();
+  const x = ev.clientX - rect.left;
+  let index = -1;
+  let best = Infinity;
+  for (let i = 0; i < chartState.keys.length; i++) {
+    const distance = Math.abs(g.xAt(i) - x);
+    if (distance < best) { best = distance; index = i; }
+  }
+  chartState.hover = index;
+  renderChart();
+  showChartTooltip(index);
+}
+
+function handleChartLeave() {
+  chartState.hover = -1;
+  renderChart();
+  showChartTooltip(-1);
+}
+
+function initChart() {
+  const range = byId("chartRange");
+  if (range) {
+    range.querySelectorAll(".segBtn").forEach((btn) => {
+      btn.setAttribute("aria-pressed", Number(btn.dataset.range) === (state.chartRange || 30) ? "true" : "false");
+      btn.onclick = () => {
+        state.chartRange = parseInt(btn.dataset.range, 10) || 30;
+        range.querySelectorAll(".segBtn").forEach((b) => {
+          b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+        });
+        renderChart();
+      };
+    });
+  }
+  const canvas = byId("growthChart");
+  if (canvas) {
+    canvas.onmousemove = handleChartMove;
+    canvas.onmouseleave = handleChartLeave;
+  }
+  renderChart();
 }
 
 /* ------------------------------------------------------------------ */
@@ -544,7 +912,7 @@ function openPreview(options) {
   }
   const confirmBtn = byId("previewConfirmBtn");
   confirmBtn.textContent = options.confirmLabel || "Confirm";
-  confirmBtn.className = options.danger ? "dangerBtn" : "";
+  confirmBtn.className = options.danger ? "btn btnDanger" : "btn btnPrimary";
   modal.style.display = "flex";
   previewConfirmHandler = options.onConfirm || null;
   return new Promise((resolve) => {
@@ -762,30 +1130,29 @@ function initOverview() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Lists tab                                                           */
+/* Lists view                                                          */
 /* ------------------------------------------------------------------ */
 
 function initLists() {
   const segmentSelect = byId("segmentSelect");
   if (segmentSelect) {
     segmentSelect.innerHTML = "";
+    const groups = new Map();
     for (const seg of SEGMENTS) {
+      if (!groups.has(seg.group)) {
+        const group = document.createElement("optgroup");
+        group.label = SEGMENT_GROUPS[seg.group] || seg.group;
+        groups.set(seg.group, group);
+        segmentSelect.appendChild(group);
+      }
       const opt = document.createElement("option");
       opt.value = seg.id;
       opt.textContent = seg.label;
-      segmentSelect.appendChild(opt);
+      groups.get(seg.group).appendChild(opt);
     }
     segmentSelect.value = state.segment;
-    segmentSelect.onchange = () => {
-      state.segment = segmentSelect.value;
-      state.renderLimit = RENDER_LIMIT;
-      const seg = SEGMENTS.find((s) => s.id === state.segment);
-      setField("segmentDesc", seg ? seg.desc : "");
-      renderList(state.activeList);
-    };
+    segmentSelect.onchange = () => setView(segmentSelect.value);
   }
-
-  initListSubtabs();
 
   const filter = byId("listFilter");
   if (filter) {
@@ -795,7 +1162,7 @@ function initLists() {
       clearTimeout(timer);
       timer = setTimeout(() => {
         state.renderLimit = RENDER_LIMIT;
-        renderList(state.activeList);
+        renderList();
         renderOverviewList();
       }, 150);
     };
@@ -807,7 +1174,7 @@ function initLists() {
     sortSelect.onchange = () => {
       state.sortBy = sortSelect.value;
       state.renderLimit = RENDER_LIMIT;
-      renderList(state.activeList);
+      renderList();
     };
   }
 
@@ -815,15 +1182,12 @@ function initLists() {
   const noneBtn = byId("selNoneBtn");
   const invertBtn = byId("selInvertBtn");
   if (allBtn) allBtn.onclick = () => {
-    const items = state.segment !== "all" ? segmentItems() : currentListItems();
-    setSelection(filterUsers(items, state.filter || "").map((u) => u.id));
+    setSelection(filterUsers(segmentItems(), state.filter || "").map((u) => u.id));
   };
   if (noneBtn) noneBtn.onclick = () => setSelection([]);
   if (invertBtn) invertBtn.onclick = () => {
-    const items = state.segment !== "all" ? segmentItems() : currentListItems();
-    const visible = filterUsers(items, state.filter || "").map((u) => u.id);
-    const next = visible.filter((id) => !state.selection.has(id));
-    setSelection(next);
+    const visible = filterUsers(segmentItems(), state.filter || "").map((u) => u.id);
+    setSelection(visible.filter((id) => !state.selection.has(id)));
   };
 
   const wlBtn = byId("selWhitelistBtn");
@@ -832,19 +1196,8 @@ function initLists() {
   const unfollowBtn = byId("selUnfollowBtn");
   if (wlBtn) wlBtn.onclick = () => updateSafetyList("whitelist");
   if (blBtn) blBtn.onclick = () => updateSafetyList("blocklist");
-  if (followBtn) followBtn.onclick = () => bulkAction("follow", [...state.selection], "Selected from the Lists tab");
-  if (unfollowBtn) unfollowBtn.onclick = () => bulkAction("unfollow", [...state.selection], "Selected from the Lists tab");
-}
-
-function currentListItems() {
-  const kind = state.activeList;
-  if (!state.data) return [];
-  if (kind === "whitelist") return (state.whitelist || []).map((id) => ({ id, username: id, fullName: "" }));
-  if (kind === "blocklist") return (state.blocklist || []).map((id) => ({ id, username: id, fullName: "" }));
-  if (kind === "followers") return state.data.followers || [];
-  if (kind === "following") return state.data.following || [];
-  if (kind === "mutuals") return state.data.mutuals || [];
-  return state.data.nonFollowers || [];
+  if (followBtn) followBtn.onclick = () => bulkAction("follow", [...state.selection], "Selected from the Lists view");
+  if (unfollowBtn) unfollowBtn.onclick = () => bulkAction("unfollow", [...state.selection], "Selected from the Lists view");
 }
 
 async function updateSafetyList(which) {
@@ -857,27 +1210,6 @@ async function updateSafetyList(which) {
   await saveState({ [key]: merged, [other]: removed });
   renderAll();
   showToast(`${ids.length} account(s) updated (${which}).`, "ok");
-}
-
-function initListSubtabs() {
-  document.querySelectorAll(".subtab").forEach((btn) => {
-    btn.onclick = () => {
-      document.querySelectorAll(".subtab").forEach((b) => {
-        b.classList.remove("active");
-        b.setAttribute("aria-pressed", "false");
-      });
-      btn.classList.add("active");
-      btn.setAttribute("aria-pressed", "true");
-      state.activeList = btn.dataset.list;
-      state.segment = "all";
-      const segmentSelect = byId("segmentSelect");
-      if (segmentSelect) segmentSelect.value = "all";
-      state.renderLimit = RENDER_LIMIT;
-      renderList(state.activeList);
-    };
-  });
-  const active = document.querySelector('.subtab[data-list="' + state.activeList + '"]');
-  if (active) active.classList.add("active");
 }
 
 /* ------------------------------------------------------------------ */
@@ -917,6 +1249,13 @@ function exportList(kind, filename) {
   setField("exportStatus", `Exported ${items.length} ${kind}.`, "ok");
 }
 
+function exportSelection() {
+  const items = selectedUsers();
+  if (!items.length) { setField("exportStatus", "Nothing selected.", "err"); return; }
+  downloadBlob(toCsv(userCsvRows(items)), "text/csv", "Selection.csv");
+  setField("exportStatus", `Exported ${items.length} selected accounts.`, "ok");
+}
+
 function initExport() {
   const buttons = {
     expFollowers: () => exportList("followers", "Followers.csv"),
@@ -938,18 +1277,15 @@ function initExport() {
 
   const seg = byId("expSegment");
   if (seg) seg.onclick = () => {
-    const items = filterUsers(state.segment !== "all" ? segmentItems() : currentListItems(), state.filter || "");
+    const items = filterUsers(segmentItems(), state.filter || "");
     downloadBlob(toCsv(userCsvRows(items)), "text/csv", "Current-view.csv");
     setField("exportStatus", `Exported ${items.length} rows from the current view.`, "ok");
   };
 
   const sel = byId("expSelection");
-  if (sel) sel.onclick = () => {
-    const items = selectedUsers();
-    if (!items.length) { setField("exportStatus", "Nothing selected.", "err"); return; }
-    downloadBlob(toCsv(userCsvRows(items)), "text/csv", "Selection.csv");
-    setField("exportStatus", `Exported ${items.length} selected accounts.`, "ok");
-  };
+  if (sel) sel.onclick = exportSelection;
+  const selBar = byId("selExportBtn");
+  if (selBar) selBar.onclick = exportSelection;
 
   const snaps = byId("expSnapshots");
   if (snaps) snaps.onclick = () => {
@@ -1083,6 +1419,7 @@ function initInactive() {
     if (!following.length) { setField("inactiveResult", "No following data loaded.", "err"); return; }
     state.cancelRequested = false;
     list.innerHTML = "";
+    renderSkeleton(list, 4);
     if (cancelBtn) cancelBtn.style.display = "inline-block";
     const cutoff = Date.now() - days * 86400000;
     const inactive = [];
@@ -1100,43 +1437,26 @@ function initInactive() {
       if (!meta.postCount || last < cutoff) {
         inactive.push({ ...u, meta, lastPostAt: meta.lastPostAt });
       }
-      if (i % 5 === 0) setField("inactiveResult", `Checked ${i + 1}/${maxCheck} — ${inactive.length} inactive so far…`, "");
+      if (i % 5 === 0) setFieldBusy("inactiveResult", `Checked ${i + 1}/${maxCheck} — ${inactive.length} inactive so far…`);
       if (i % 10 === 9) await new Promise((r) => setTimeout(r, 600));
     }
     await saveState({ metaCache: state.metaCache });
 
     list.innerHTML = "";
+    if (!inactive.length) {
+      renderEmpty(list, {
+        icon: "i-check",
+        title: "Everyone is active",
+        text: `No account in the first ${maxCheck} has been silent for ${days} days.`,
+      });
+    }
     for (const u of inactive) {
-      const li = document.createElement("li");
-      li.className = "row";
-      const cb = document.createElement("input");
-      cb.type = "checkbox";
-      cb.className = "rowCheck";
-      cb.dataset.userId = u.id;
-      cb.checked = state.selection.has(u.id);
-      cb.onchange = () => {
-        if (cb.checked) state.selection.add(u.id); else state.selection.delete(u.id);
-        updateSelectionUi();
-      };
-      li.appendChild(cb);
-      const link = document.createElement("a");
-      link.className = "profileLink";
-      link.href = "https://www.instagram.com/" + encodeURIComponent(u.username || u.id) + "/";
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      link.textContent = u.username || u.id;
-      li.appendChild(link);
-      const meta = document.createElement("span");
-      meta.className = "rowMeta";
-      meta.textContent = (u.meta.isPrivate ? "private · " : "") + (u.meta.lastPostAt ? new Date(u.meta.lastPostAt * 1000).toDateString() : "no posts") + " · " + u.meta.postCount + " posts";
-      li.appendChild(meta);
-      const info = document.createElement("button");
-      info.type = "button";
-      info.className = "rowInfo";
-      info.textContent = "i";
-      info.title = "Inspect account";
-      info.onclick = () => inspectUser(u.id);
-      li.appendChild(info);
+      const li = buildRow(u, {
+        meta: {
+          text: (u.meta.isPrivate ? "private · " : "") + (u.meta.lastPostAt ? new Date(u.meta.lastPostAt * 1000).toDateString() : "no posts") + " · " + u.meta.postCount + " posts",
+          cls: u.meta.isPrivate ? "private" : "",
+        },
+      });
       list.appendChild(li);
     }
     state.inactiveIds = inactive.map((u) => u.id);
@@ -1163,27 +1483,15 @@ function initFollowBack() {
     const followingIds = new Set((data.following || []).map((u) => u.id));
     const candidates = (data.followers || []).filter((u) => !followingIds.has(u.id) && !state.whitelist.includes(u.id) && !state.blocklist.includes(u.id));
     list.innerHTML = "";
+    if (!candidates.length) {
+      renderEmpty(list, {
+        icon: "i-check",
+        title: "Nobody to follow back",
+        text: "You already follow every account that follows you.",
+      });
+    }
     for (const u of candidates) {
-      const li = document.createElement("li");
-      li.className = "row";
-      const cb = document.createElement("input");
-      cb.type = "checkbox";
-      cb.className = "rowCheck";
-      cb.dataset.userId = u.id;
-      cb.checked = state.selection.has(u.id);
-      cb.onchange = () => {
-        if (cb.checked) state.selection.add(u.id); else state.selection.delete(u.id);
-        updateSelectionUi();
-      };
-      li.appendChild(cb);
-      const link = document.createElement("a");
-      link.className = "profileLink";
-      link.href = "https://www.instagram.com/" + encodeURIComponent(u.username || u.id) + "/";
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      link.textContent = u.username || u.id;
-      li.appendChild(link);
-      list.appendChild(li);
+      list.appendChild(buildRow(u));
     }
     setField("followBackResult", candidates.length + " follow-back candidate(s).", "ok");
   };
@@ -1286,7 +1594,11 @@ function renderRuns() {
   list.innerHTML = "";
   const runs = state.runs || [];
   if (!runs.length) {
-    list.innerHTML = '<li class="historyMeta">No bulk runs yet.</li>';
+    renderEmpty(list, {
+      icon: "i-undo",
+      title: "No bulk runs yet",
+      text: "Every unfollow or follow run is listed here for 24 hours so you can undo it.",
+    });
     return;
   }
   for (const run of runs) {
@@ -1327,6 +1639,7 @@ function renderRuns() {
     if (undoable && succeededIds.length) {
       const btn = document.createElement("button");
       btn.type = "button";
+      btn.className = "btn btnSm";
       btn.textContent = run.action === "unfollow" ? "Refollow these" : "Unfollow these again";
       btn.onclick = () => undoRun(run);
       li.appendChild(btn);
@@ -1366,7 +1679,7 @@ function initDiagnostics() {
   if (!btn) return;
   btn.onclick = async () => {
     if (!state.tabId) { setField("diagnosticsResult", "Open an Instagram tab first.", "err"); return; }
-    setField("diagnosticsResult", "Running…", "");
+    setFieldBusy("diagnosticsResult", "Running…");
     try {
       const result = await runInPage(state.tabId, pageDiagnostics, []);
       const html = (result.checks || []).map((c) => `<span class="${c.ok ? "diagOk" : "diagBad"}">${c.ok ? "✓" : "✗"}</span> ${escapeHtml(c.name)} — ${escapeHtml(c.detail || "")}`).join("<br>");
@@ -1446,7 +1759,13 @@ function initActivity() {
   if (scheduled) {
     scheduled.innerHTML = "";
     const runs = state.scheduledRuns || [];
-    if (!runs.length) scheduled.innerHTML = '<li class="historyMeta">No scheduled runs recorded yet.</li>';
+    if (!runs.length) {
+      renderEmpty(scheduled, {
+        icon: "i-clock",
+        title: "No scheduled runs yet",
+        text: "Scheduled actions you configure in Settings appear here with their result.",
+      });
+    }
     for (const run of runs) {
       const li = document.createElement("li");
       li.innerHTML = `<b>${escapeHtml(run.action || "run")}</b> — ${run.ok ? '<span class="historyOk">ok</span>' : '<span class="historyBad">failed</span>'}`
@@ -1460,7 +1779,13 @@ function initActivity() {
     snaps.innerHTML = "";
     const analytics = computeAnalytics(state.snapshots || {});
     const rows = analytics.days.slice().reverse();
-    if (!rows.length) snaps.innerHTML = '<li class="historyMeta">No snapshots recorded yet.</li>';
+    if (!rows.length) {
+      renderEmpty(snaps, {
+        icon: "i-camera",
+        title: "No snapshots yet",
+        text: "A snapshot is a daily record of your follower and following counts.",
+      });
+    }
     for (const day of rows) {
       const li = document.createElement("li");
       li.innerHTML = `<b>${escapeHtml(day.date)}</b> — ${day.followers} followers, ${day.following} following`
@@ -1482,7 +1807,13 @@ function initActivity() {
         rows.push({ date: keys[i], left: diff.unfollowed.length, joined: diff.newFollowers.length });
       }
     }
-    if (!rows.length) churn.innerHTML = '<li class="historyMeta">No churn recorded yet — daily snapshots with ID sets are needed.</li>';
+    if (!rows.length) {
+      renderEmpty(churn, {
+        icon: "i-activity",
+        title: "No churn recorded yet",
+        text: "Daily snapshots with follower ID sets reveal who left and who joined.",
+      });
+    }
     for (const row of rows.slice().reverse()) {
       const li = document.createElement("li");
       li.innerHTML = `<b>${escapeHtml(row.date)}</b> — <span class="historyBad">${row.left} left</span> · <span class="historyOk">${row.joined} joined</span>`;
@@ -1508,11 +1839,7 @@ async function recordSnapshot(manual) {
     idSnapshots: capIdSnapshots(idSnapshots, 30),
   });
   renderChurnSummary();
-  const snaps = capSnapshots(state.snapshots || {});
-  const keys = Object.keys(snaps).sort();
-  const wrap = byId("chartWrap");
-  if (wrap) wrap.style.display = keys.length ? "block" : "none";
-  drawGrowthChart(keys, snaps, byId("growthChart"));
+  renderChart();
   initActivity();
   if (manual) setStatus("Snapshot recorded for " + today, "ok");
   return snap;
@@ -1520,13 +1847,6 @@ async function recordSnapshot(manual) {
 
 function initGrowth() {
   const btn = byId("snapshotNowBtn");
-  const snaps = capSnapshots(state.snapshots || {});
-  const keys = Object.keys(snaps).sort();
-  const wrap = byId("chartWrap");
-  if (wrap && keys.length) {
-    wrap.style.display = "block";
-    drawGrowthChart(keys, snaps, byId("growthChart"));
-  }
   if (btn) {
     btn.onclick = async () => {
       try {
@@ -1536,6 +1856,7 @@ function initGrowth() {
       }
     };
   }
+  initChart();
 }
 
 /* ------------------------------------------------------------------ */
@@ -1557,6 +1878,8 @@ function initSettings() {
   const clearStatus = byId("clearStatus");
   const syncEnabled = byId("syncEnabled");
   const btnSyncNow = byId("btnSyncNow");
+  const themeSelect = byId("themeSelect");
+  const densitySelect = byId("densitySelect");
 
   const s = currentSettings();
   if (hardCap) hardCap.value = s.hardCap;
@@ -1570,9 +1893,24 @@ function initSettings() {
   const days = (s.schedule && s.schedule.days) || [0, 1, 2, 3, 4, 5, 6];
   document.querySelectorAll(".dayChk").forEach((chk) => { chk.checked = days.includes(parseInt(chk.value, 10)); });
   if (syncEnabled) syncEnabled.checked = !!s.syncEnabled;
+  if (themeSelect) themeSelect.value = s.theme;
+  if (densitySelect) densitySelect.value = s.density;
 
   if (hardCap) hardCap.oninput = () => { hardCapVal.textContent = hardCap.value; };
   if (delay) delay.oninput = () => { delayVal.textContent = delay.value + " ms"; };
+
+  if (themeSelect) {
+    themeSelect.onchange = async () => {
+      await persistSettings({ theme: themeSelect.value });
+      applyAppearance();
+    };
+  }
+  if (densitySelect) {
+    densitySelect.onchange = async () => {
+      await persistSettings({ density: densitySelect.value });
+      applyAppearance();
+    };
+  }
 
   if (btnSave) {
     btnSave.onclick = async () => {
@@ -1582,6 +1920,8 @@ function initSettings() {
         delayMs: parseInt(delay.value, 10) || DELAY_MIN_DEFAULT,
         inactiveDays: parseInt(settingsInactive.value, 10) || 180,
         syncEnabled: !!(syncEnabled && syncEnabled.checked),
+        theme: themeSelect ? themeSelect.value : s.theme,
+        density: densitySelect ? densitySelect.value : s.density,
         schedule: {
           enabled: schedEnabled.checked,
           action: schedAction.value,
@@ -1592,6 +1932,7 @@ function initSettings() {
       };
       await saveState({ settings });
       state.settings = settings;
+      applyAppearance();
       if (settings.schedule.enabled && settings.schedule.when) {
         await chrome.alarms.create("ig-scheduled", { when: nextRunAt(settings.schedule.when).getTime(), periodInMinutes: 1440 });
         await chrome.alarms.create("ig-snapshot", { delayInMinutes: 1, periodInMinutes: 1440 });
@@ -1600,6 +1941,7 @@ function initSettings() {
         try { await chrome.alarms.clear("ig-scheduled"); } catch (e) { /* ignore */ }
         setField("scheduleStatus", "Scheduled actions disabled.", "");
       }
+      showToast("Settings saved.", "ok");
     };
   }
 
@@ -1640,6 +1982,7 @@ function initSettings() {
       state.settings = null;
       state.selection = new Set();
       setSelection([]);
+      applyAppearance();
       renderAll();
       setField("clearStatus", "All stored data cleared.", "ok");
     };
@@ -1666,14 +2009,34 @@ function showPanel(name) {
   state.activeTab = name;
   chrome.storage.session.set({ activeTab: name }).catch(() => {});
   setStatus("");
-  if (name === "activity") initActivity();
+  const title = byId("appTitle");
+  if (title) title.textContent = PANEL_TITLES[name] || name;
+  if (name === "home") showHomeSection(state.homeSection || "overview");
   if (name === "tools") renderRuns();
 }
 
 /**
- * Keyboard navigation: Alt+1..6 switch tabs, Alt+[/] cycle.
+ * Switch the inner section of the Home view (Overview / Activity).
+ */
+function showHomeSection(section) {
+  state.homeSection = section;
+  const overview = byId("view-overview");
+  const activity = byId("view-activity");
+  if (overview) overview.style.display = section === "overview" ? "block" : "none";
+  if (activity) activity.style.display = section === "activity" ? "block" : "none";
+  document.querySelectorAll(".subtab").forEach((btn) => {
+    const active = btn.dataset.section === section;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", active ? "true" : "false");
+  });
+  chrome.storage.session.set({ homeSection: section }).catch(() => {});
+  if (section === "activity") initActivity();
+}
+
+/**
+ * Keyboard navigation: Alt+1..4 switch views, Alt+[/] cycle.
  * Shortcuts are ignored while a text field has focus so typing "alt+1"
- * in the search box does not jump tabs.
+ * in the search box does not jump views.
  */
 function initNav() {
   const tabs = [...document.querySelectorAll(".tab")];
@@ -1701,6 +2064,15 @@ function initNav() {
         : (current - 1 + names.length) % names.length;
       showPanel(names[next]);
     }
+  });
+}
+
+/**
+ * Wire the inner Home tabs (`.subtab`).
+ */
+function initSubtabs() {
+  document.querySelectorAll(".subtab").forEach((btn) => {
+    btn.onclick = () => showHomeSection(btn.dataset.section);
   });
 }
 
@@ -1737,11 +2109,7 @@ async function loadLists() {
     if (!data) throw new Error("Instagram did not return any data.");
     state.data = data;
     state.renderLimit = RENDER_LIMIT;
-    renderCounts(data);
-    renderChurnSummary();
-    renderOverviewList();
-    renderList(state.activeList || "nonFollowers");
-    initGrowth();
+    renderAll();
     initActivity();
     setStatus("");
     selftestTitle({ ok: true, username: data.username, followers: data.followers.length, following: data.following.length, mutual: data.mutualCount, nonFollowers: data.nonFollowers.length });
@@ -1784,8 +2152,12 @@ async function init() {
   if (state.runs === undefined) state.runs = [];
   if (state.whitelist === undefined) state.whitelist = [];
   if (state.blocklist === undefined) state.blocklist = [];
+  if (!state.segment) state.segment = "nonFollowers";
+  state.activeList = state.segment;
 
+  applyAppearance();
   initNav();
+  initSubtabs();
   initPreview();
   initOverview();
   initLists();
@@ -1802,8 +2174,11 @@ async function init() {
   initSettings();
   initAccount();
 
+  const seg = SEGMENTS.find((s) => s.id === state.segment);
+  setField("segmentDesc", seg ? seg.desc : "");
+
   if (!(await ensureReady())) return;
-  showPanel(state.activeTab || "overview");
+  showPanel(state.activeTab || "home");
   loadLists();
   selftestTitle({ ok: true, panel: "loaded" });
 }

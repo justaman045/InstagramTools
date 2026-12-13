@@ -6,40 +6,51 @@ Instagram follow graph using your own logged-in session.
 The whole UI opens in Chrome's **side panel**, so it stays open while you browse
 profiles in separate tabs — your data is not lost and is not fetched again.
 
-## Tools (v0.5.0)
+## Tools (v0.6.0)
 
-- **Overview** — follower/following counts, mutual count, 7-day churn summary
-  (new / lost / net), non-follower list with checkboxes, a growth chart, and
-  "Record snapshot now".
-- **Lists** — Followers, Following, Mutuals, Non-followers, Whitelist and
-  Blocklist, plus **segments**: ghosts, inactive, private, followers you don't
-  follow, new followers and churned accounts. Searchable, sortable
-  (username A–Z / Z–A / private first) and the selection survives tab switches
-  and re-renders.
-- **Export / Import** — any list or the current view to CSV, everything to
-  JSON, plus snapshot and selection exports. Import JSON/CSV/plain username
-  lists into the whitelist, the blocklist or the mass-follow box.
-- **Tools** — automatic *who unfollowed me* (dated, from daily snapshots),
-  inactive-account finder, follow-back assistant, mass follow, block / restrict
-  / unblock / unrestrict by username, an **undo centre** (every run is undoable
-  for 24 h; the history lists each failed account and why a run stopped) and a
-  **diagnostics** panel that checks whether Instagram's endpoints still answer.
-- **Activity** — scheduled-run history, snapshot history and a churn timeline.
-- **Settings** — hard cap, delay between actions, inactive threshold, scheduled
-  actions (with weekday selection and "run now"), optional settings sync, a
-  privacy summary and clear-all-stored-data.
+The panel has a **left icon rail** with four views and a token-driven design
+system (light / dark themes, comfortable / compact density).
+
+- **Home** — two inner tabs:
+  - *Overview* — four stat tiles (followers, following, mutuals,
+    non-followers), the 7-day churn summary (new / lost / net), the
+    follower-growth chart (gridlines, gradient fill, legend, hover tooltip and
+    a 7 / 30 / 90-day range switch), "Record snapshot now", and the
+    non-follower list with checkboxes.
+  - *Activity* — scheduled-run history, snapshot history and the churn
+    timeline.
+- **Lists** — **one view picker** over every account set: Everyone, Followers,
+  Following, Mutuals, Non-followers, Followers you don't follow, Private,
+  Ghosts, Inactive, New followers, Churned, Whitelist and Blocklist.
+  Searchable, sortable (username A–Z / Z–A / private first) and the selection
+  survives view switches and re-renders. A floating selection bar appears at
+  the bottom whenever something is selected.
+- **Tools** — seven tiles: automatic *who unfollowed me* (dated, from daily
+  snapshots), inactive-account finder, follow-back assistant, mass follow,
+  block / restrict / unblock / unrestrict by username, an **undo centre**
+  (every run is undoable for 24 h; the history lists each failed account and
+  why a run stopped) and **diagnostics** that checks whether Instagram's
+  endpoints still answer.
+- **Settings** — appearance (theme + density), hard cap, delay between
+  actions, inactive threshold, scheduled actions (with weekday selection and
+  "run now"), optional settings sync, export / import, a privacy summary and
+  clear-all-stored-data.
+
+Every account row shows the **real Instagram profile picture**; if the image
+cannot be loaded the row falls back to a generated gradient avatar with the
+account's initials.
 
 ### Keyboard shortcuts
 
 | Shortcut | Action |
 |---|---|
-| `Alt` + `1`…`6` | Jump to Overview / Lists / Export / Tools / Activity / Settings |
-| `Alt` + `]` / `Alt` + `[` | Next / previous tab |
+| `Alt` + `1`…`4` | Jump to Home / Lists / Tools / Settings |
+| `Alt` + `]` / `Alt` + `[` | Next / previous view |
 
 Shortcuts are ignored while a text field has focus.
 
 Clicking a username opens that profile in a new tab; the side panel stays open
-and keeps its data. Clicking **i** opens an in-panel inspector with the
+and keeps its data. Clicking the ⓘ button opens an in-panel inspector with the
 account's post count, follower count and last-post date.
 
 ### Safety
@@ -75,8 +86,8 @@ There is no backend, no third-party API, and no paid service.
   `sidePanel`, `alarms`, `notifications`; host access `https://www.instagram.com/*`;
   `side_panel.default_path = src/popup.html`; background service worker
   `src/background.js`; no `action.default_popup`.
-- `src/popup.html` / `src/popup.css` / `src/popup.js` — tabbed side panel UI
-  and all logic.
+- `src/popup.html` / `src/popup.css` / `src/popup.js` — the side-panel UI
+  (icon rail + app bar + scroll column) and all logic.
 - `src/page-world.js` — the page-world helpers injected into the Instagram tab.
   **Shared verbatim** between the panel and the service worker (the panel loads
   it with a `<script>` tag, the worker with `importScripts`). Every injected
@@ -88,6 +99,19 @@ There is no backend, no third-party API, and no paid service.
 - `chrome.scripting.executeScript({ world: "MAIN" })` runs the Instagram calls
   in the page's main world, so the logged-in session and `fb_dtsg` are used.
 - No content script is required.
+
+### Design system
+
+`src/popup.css` starts with a single **token block** (delimited by
+`TOKENS:BEGIN` / `TOKENS:END`): a type scale, a 4→32 px spacing scale,
+radii, three surface elevations, an ink ramp, the Instagram accent gradient,
+semantic colours, motion tokens and layout metrics. Every other rule uses
+`var(--token)` — `tests/ui.test.js` fails if a raw hex colour appears outside
+the token block, and also fails if a class selector is never used.
+
+Themes are `System` / `Light` / `Dark` (`data-theme` on `<html>`) and density
+is `Comfortable` / `Compact` (`data-density`). Both are saved with the other
+settings and sync with them.
 
 ### Install
 
@@ -116,7 +140,8 @@ sits at the root of the archive, as the Chrome Web Store requires.
 ### Privacy
 
 See [docs/PRIVACY.md](docs/PRIVACY.md). Short version: nothing leaves your
-browser except requests to `instagram.com`, and no session credential is ever
+browser except requests to `instagram.com` (and Instagram's own image CDN for
+the profile pictures shown in list rows); no session credential is ever
 stored.
 
 ### Chrome Web Store readiness
@@ -134,10 +159,29 @@ Existing: `selftest=panel`, `selftest=unfollow`.
 
 ### Testing & CI
 
-- `bash tests/run.sh` — syntax checks + HTML validation + **71 unit tests**
+- `bash tests/run.sh` — syntax checks + HTML validation + **94 unit tests**
 - `node --test tests/util.test.js` — pure helpers
 - `node --test tests/page.test.js` — page-world helpers with mocked
   fetch/cookies, plus the static self-containment check
+- `node --test tests/ui.test.js` — UI structure guards (id parity, class
+  parity, icon resolution, orphan CSS, token discipline)
 - `.github/workflows/ci.yml` — GitHub Actions CI on every push/PR to `master`
 - Tests never contact Instagram and provide no DOM, storage, service-worker or
   real-injection coverage.
+
+### UI preview harness (development only)
+
+`scripts/preview.js` renders the panel in a real Chromium with a stubbed
+`chrome.*` API and a synthetic 500-account graph, then writes screenshots for
+every theme × density combination. It is not shipped with the extension.
+
+```bash
+npm i playwright                       # anywhere on the machine
+node scripts/preview.js --out /tmp/ig  # 20 PNGs: 4 views × light/dark × comfortable/compact
+```
+
+Playwright is intentionally not a project dependency — the extension ships
+zero dependencies and the test suite uses Node's built-in runner. Point the
+script at an existing install with `IG_PREVIEW_PLAYWRIGHT=/path/to/playwright`,
+or set `IG_PREVIEW_CHROME=/usr/bin/google-chrome` to use a locally installed
+browser instead of Playwright's bundled one.

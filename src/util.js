@@ -225,8 +225,12 @@ function computeAnalytics(snapshots) {
 }
 
 /**
- * Every selectable segment. `requires` documents the extra context a segment
- * needs so the UI can explain why it is empty.
+ * Every selectable view. The Lists screen uses ONE picker over this list —
+ * the old split between "segment" and "list kind" is gone, so a view is
+ * always exactly one of these ids.
+ *
+ * `group` groups the options in the picker; `requires` documents the extra
+ * context a view needs so the UI can explain why it is empty.
  */
 const SEGMENTS = [
   { id: "all", label: "Everyone", group: "graph", desc: "Every account in the graph" },
@@ -240,12 +244,15 @@ const SEGMENTS = [
   { id: "inactive", label: "Inactive", group: "insight", desc: "No post for N days", requires: "meta" },
   { id: "newFollowers", label: "New followers", group: "churn", desc: "Joined since the previous snapshot", requires: "prevSnapshot" },
   { id: "churned", label: "Churned", group: "churn", desc: "Left since the previous snapshot", requires: "prevSnapshot" },
+  { id: "whitelist", label: "Whitelist", group: "safety", desc: "Protected accounts — never unfollowed or auto-targeted" },
+  { id: "blocklist", label: "Blocklist", group: "safety", desc: "Blocked accounts — never followed or auto-targeted" },
 ];
 
 /**
  * Resolve a segment id to the list of accounts it contains.
  *
- * ctx = { data, metaById, inactiveDays, prevFollowerIds, currFollowerIds }
+ * ctx = { data, metaById, inactiveDays, prevFollowerIds, currFollowerIds,
+ *         whitelist, blocklist }
  */
 function applySegment(ctx, segmentId) {
   const data = (ctx && ctx.data) || {};
@@ -259,6 +266,12 @@ function applySegment(ctx, segmentId) {
 
   const followerIds = new Set(followers.map((u) => u.id));
   const followingIds = new Set(following.map((u) => u.id));
+
+  /** Turn a list of stored account ids into account records. */
+  const byIds = (ids) => {
+    const known = new Map(followers.concat(following).map((u) => [u.id, u]));
+    return (ids || []).map((id) => known.get(id) || { id, username: id, fullName: "" });
+  };
 
   switch (segmentId) {
     case "followers": return followers.slice();
@@ -296,10 +309,37 @@ function applySegment(ctx, segmentId) {
       const byId = new Map(followers.map((u) => [u.id, u]));
       return [...prev].filter((id) => !curr.has(id)).map((id) => byId.get(id) || { id, username: id, fullName: "" });
     }
+    case "whitelist": return byIds(ctx && ctx.whitelist);
+    case "blocklist": return byIds(ctx && ctx.blocklist);
     case "all":
     default:
       return followers.concat(following).filter((u, i, arr) => arr.findIndex((x) => x.id === u.id) === i);
   }
+}
+
+/**
+ * Two-letter initials for an avatar fallback ("instagram" -> "IN").
+ */
+function avatarInitials(name) {
+  const s = String(name == null ? "" : name).trim().replace(/^@/, "");
+  if (!s) return "?";
+  const cleaned = s.replace(/[._-]+/g, " ");
+  const parts = cleaned.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  return s.slice(0, 2).toUpperCase();
+}
+
+/**
+ * Deterministic hue (0-359) for an avatar fallback so the same account always
+ * gets the same colour.
+ */
+function avatarHue(name) {
+  const s = String(name == null ? "" : name);
+  let hash = 0;
+  for (let i = 0; i < s.length; i++) {
+    hash = (hash * 31 + s.charCodeAt(i)) % 360000;
+  }
+  return hash % 360;
 }
 
 /**
@@ -396,6 +436,8 @@ if (typeof module !== "undefined" && module.exports) {
     computeAnalytics,
     SEGMENTS,
     applySegment,
+    avatarInitials,
+    avatarHue,
     toCsv,
     parseImportText,
     formatTimestamp,

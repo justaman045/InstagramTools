@@ -27,6 +27,8 @@ import {
   computeAnalytics,
   SEGMENTS,
   applySegment,
+  avatarInitials,
+  avatarHue,
   toCsv,
   parseImportText,
   formatTimestamp,
@@ -357,6 +359,62 @@ test("SEGMENTS: every segment has a label and description", () => {
   for (const seg of SEGMENTS) {
     assert.ok(seg.id && seg.label && seg.desc);
   }
+});
+
+test("SEGMENTS: the safety lists are selectable views", () => {
+  const ids = SEGMENTS.map((s) => s.id);
+  assert.ok(ids.includes("whitelist"));
+  assert.ok(ids.includes("blocklist"));
+  const safety = SEGMENTS.filter((s) => s.group === "safety");
+  assert.strictEqual(safety.length, 2);
+});
+
+test("SEGMENTS: every segment id is unique", () => {
+  const ids = SEGMENTS.map((s) => s.id);
+  assert.strictEqual(new Set(ids).size, ids.length);
+});
+
+test("applySegment: whitelist view resolves ids to known accounts", () => {
+  const items = applySegment({ data: GRAPH, whitelist: ["1", "99"] }, "whitelist");
+  assert.deepStrictEqual(items.map((u) => u.id), ["1", "99"]);
+  assert.strictEqual(items[0].username, "alice");
+  // Unknown ids still produce a usable placeholder row.
+  assert.strictEqual(items[1].username, "99");
+  assert.strictEqual(items[1].fullName, "");
+});
+
+test("applySegment: blocklist view resolves ids to known accounts", () => {
+  const items = applySegment({ data: GRAPH, blocklist: ["3"] }, "blocklist");
+  assert.deepStrictEqual(items.map((u) => u.id), ["3"]);
+  assert.strictEqual(items[0].username, "carol");
+});
+
+/* ---------- Avatar helpers ---------- */
+
+test("avatarInitials: takes the first two characters of a username", () => {
+  assert.strictEqual(avatarInitials("instagram"), "IN");
+  assert.strictEqual(avatarInitials("@insta"), "IN");
+});
+
+test("avatarInitials: uses both words of a full name", () => {
+  assert.strictEqual(avatarInitials("Ada Lovelace"), "AL");
+});
+
+test("avatarInitials: empty input is safe", () => {
+  assert.strictEqual(avatarInitials(""), "?");
+  assert.strictEqual(avatarInitials(null), "?");
+});
+
+test("avatarHue: deterministic and in range", () => {
+  const hue = avatarHue("instagram");
+  assert.strictEqual(hue, avatarHue("instagram"));
+  assert.ok(hue >= 0 && hue < 360);
+  assert.ok(Number.isInteger(hue));
+});
+
+test("avatarHue: different names usually get different hues", () => {
+  const hues = new Set(["a", "b", "c", "d", "e", "f"].map(avatarHue));
+  assert.ok(hues.size > 1);
 });
 
 /* ---------- CSV + import ---------- */

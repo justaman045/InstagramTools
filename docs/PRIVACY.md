@@ -1,6 +1,6 @@
 # Privacy Policy — Instagram Tools
 
-**Last updated: 12 December 2026 · Version 0.5.0**
+**Last updated: 13 December 2026 · Version 0.6.0**
 
 Instagram Tools is a free Chrome/Edge extension (Manifest V3) that helps you
 manage your own Instagram follow graph. It is developed and maintained by a
@@ -12,10 +12,29 @@ single individual and has no backend, no third-party API and no paid service.
 |---|---|---|
 | Your Instagram session (cookies, `fb_dtsg` action token) | Stays inside the Instagram page your browser is already logged in to | **Never stored, never read by the extension outside the page, never transmitted** |
 | Your follower / following lists | Read from `instagram.com` in your browser and rendered in the side panel | Yes — locally, in your browser's extension storage |
+| Profile pictures (`profile_pic_url`) | Requested directly by your browser from Instagram's own image CDN (`*.cdninstagram.com`) so avatars can be shown in list rows | No — the image is displayed, never cached or stored by the extension |
 | Whitelist, blocklist, snapshots, run history, settings | Stored locally in your browser's extension storage | Yes — locally only |
-| Any of the above | Any third-party server | **Never.** The extension makes no requests other than to `https://www.instagram.com` |
+| Any of the above | Any third-party server | **Never.** The extension makes no requests other than to `https://www.instagram.com` and Instagram's own image CDN |
 
 The extension's only host permission is `https://www.instagram.com/*`.
+
+### About the profile-picture requests
+
+As of v0.6.0 the list rows show the real Instagram profile picture of each
+account. That image is loaded by the browser directly from the CDN URL that
+Instagram itself returns inside the follow-list API response. The extension:
+
+- sends **no data of your own** to the CDN — the request carries only the
+  image URL that Instagram supplied, plus the ordinary browser headers for
+  that host;
+- stores **nothing** — no avatar is written to `chrome.storage`, the cache or
+  any other persistent store;
+- contacts **no other host** — if the image cannot be loaded, the row falls
+  back to a generated gradient avatar with the account's initials.
+
+Loading the pictures does mean the CDN sees the request in the same way it
+sees any request for an Instagram-hosted image in your browser. The image
+hostnames are covered by Instagram's own privacy policy.
 
 ## Local storage
 
@@ -44,6 +63,9 @@ graph, whitelist and snapshots are never synced.
 | `alarms` | Run scheduled actions and the daily snapshot |
 | `notifications` | Tell you when a scheduled action finished |
 | `https://www.instagram.com/*` | The only site the extension talks to |
+
+Profile pictures are ordinary image requests made by the page, so they need no
+additional host permission.
 
 ## Analytics and tracking
 

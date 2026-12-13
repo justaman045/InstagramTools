@@ -3,6 +3,71 @@
 All notable changes to Instagram Tools are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses semantic-ish versioning (`major.minor.patch`).
 
+## [0.6.0] — 2026-12-13
+
+### Changed
+
+- **Complete UI redesign.** The tab strip is gone; the panel now has a **56 px
+  left icon rail** with four views, a 48 px sticky app bar and a single
+  scrolling column. `src/popup.css` was rewritten from scratch — the two
+  conflicting CSS eras (v0.4.0 and the v0.5.0 append) are gone, along with
+  the dead `main {}` rule and the magic `top: 42px` tab offset.
+- **Information architecture consolidated from six tabs to four.**
+  `Home` (Overview + Activity as inner tabs) · `Lists` · `Tools` ·
+  `Settings` (Export/Import, Privacy and Data folded in). All seven existing
+  capabilities remain reachable.
+- **One view picker replaces the overlapping segment + sub-tab pair.** The
+  Lists screen uses a single grouped picker over all thirteen account sets
+  (graph, insight, churn and safety). `SEGMENTS` in `src/util.js` gained
+  `whitelist` and `blocklist`; `applySegment()` resolves them;
+  `state.activeList` is now a derived mirror of `state.segment`.
+- **Settings gained a theme selector** (System / Light / Dark) and a
+  **density toggle** (Comfortable / Compact). Both are saved with the other
+  settings and sync with them.
+- **Export / Import moved into Settings**, with the current view exportable
+  straight from the Lists header.
+- The growth chart was rebuilt with gridlines, a gradient area fill, a
+  legend, a hover crosshair + tooltip and a 7 / 30 / 90-day range switch.
+- List rows now carry the account's **real Instagram profile picture**
+  (`profile_pic_url`), falling back to a deterministic gradient avatar with
+  initials when the image is missing or fails to load.
+- The selection bar is now a floating bar that appears only while something
+  is selected, and can export the selection directly.
+- Empty states, skeleton loaders, inline SVG icons (36 symbols in one
+  inline sprite), tool tiles, switch-style toggles and grouped settings
+  sections replace the plain markup of v0.5.0.
+
+### Added
+
+- **`tests/ui.test.js`** — 14 structural guards: id parity between the JS and
+  the HTML, the `.tab` / `.panel` / `.subtab` / `.row*` class contract, icon
+  `<use>` → `<symbol>` resolution, an orphan-CSS detector and a rule that
+  fails if a raw hex colour appears outside the design-token block.
+- **Design tokens** — one token block (type scale, spacing scale, radii,
+  three surface elevations, ink ramp, accent + semantic colours, motion,
+  layout metrics) that every other CSS rule references.
+- **`scripts/preview.js`** — dev-only Playwright harness that renders the
+  panel with a stubbed `chrome.*` API and a synthetic 500-account graph, and
+  writes screenshots for light/dark × comfortable/compact. It is not shipped
+  with the extension.
+
+### Fixed
+
+- The account chip in the app bar now shows the logged-in `@username` instead
+  of a permanent `@…`.
+- The "Save" button now saves **every** preference (limits, appearance,
+  schedule, sync) rather than only the schedule, and is labelled accordingly.
+- The activity, run-history and list views render proper empty states instead
+  of a bare "nothing here" line.
+
+### Privacy
+
+- The privacy policy and the store listing now state accurately that profile
+  pictures are requested from **Instagram's own image CDN** by the browser.
+  No data is sent with the request, nothing is stored, no additional host
+  permission is required, and the old blanket "the only requests go to
+  `instagram.com`" claim was corrected.
+
 ## [0.5.0] — 2026-12-12
 
 ### Fixed

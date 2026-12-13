@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Instagram Tools",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Manage your Instagram follow graph: non-followers, mutuals, whitelists, safe bulk unfollows and exports - all in a side panel.",
   "minimum_chrome_version": "116",
   "permissions": ["storage", "activeTab", "scripting", "sidePanel", "alarms", "notifications"],

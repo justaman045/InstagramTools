@@ -7,337 +7,676 @@
     <link rel="stylesheet" href="popup.css">
   </head>
   <body>
-    <header class="header">
-      <div class="title">Instagram Tools</div>
-      <div class="headerRight">
-        <button id="refreshBtn" type="button" title="Refresh">&#8635;</button>
-        <button id="accountBtn" type="button" title="Account">@…</button>
-      </div>
-    </header>
+    <!-- ===================== Icon sprite (inline, no build step) ===================== -->
+    <svg class="sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 10.6 12 3l9 7.6" /><path d="M5.6 9.4V21h12.8V9.4" /><path d="M9.6 21v-6h4.8v6" />
+      </symbol>
+      <symbol id="i-lists" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="9" cy="8" r="3.6" /><path d="M2.6 20v-1a4.8 4.8 0 0 1 4.8-4.8h3.2A4.8 4.8 0 0 1 15.4 19v1" /><path d="M17 5.2a3.6 3.6 0 0 1 0 6.9" /><path d="M18.4 14.4A4.8 4.8 0 0 1 21.4 19v1" />
+      </symbol>
+      <symbol id="i-tools" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3v3.2M12 17.8V21M3 12h3.2M17.8 12H21M5.6 5.6l2.3 2.3M16.1 16.1l2.3 2.3M18.4 5.6l-2.3 2.3M7.9 16.1l-2.3 2.3" /><circle cx="12" cy="12" r="3" />
+      </symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 6h9M18 6h2M4 12h3M12 12h8M4 18h11M20 18h0" /><circle cx="15" cy="6" r="2" /><circle cx="9" cy="12" r="2" /><circle cx="17" cy="18" r="2" />
+      </symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 12a9 9 0 1 1-2.64-6.36" /><path d="M21 3v6h-6" />
+      </symbol>
+      <symbol id="i-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="8" r="4" /><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1" />
+      </symbol>
+      <symbol id="i-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="9" cy="8" r="3.6" /><path d="M2.6 20v-1a4.8 4.8 0 0 1 4.8-4.8h3.2A4.8 4.8 0 0 1 15.4 19v1" /><path d="M16.4 4.7a3.6 3.6 0 0 1 0 6.6" /><path d="M17.8 14.2a4.8 4.8 0 0 1 3.6 4.6V20" />
+      </symbol>
+      <symbol id="i-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 20V4" /><path d="M4 20h16" /><path d="m7.5 15.5 3.3-4.4 3 2.1 4.7-6.2" />
+      </symbol>
+      <symbol id="i-activity" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 12h4l2.5-7 5 14 2.5-7h4" />
+      </symbol>
+      <symbol id="i-camera" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 8.5h3L8.2 6h7.6L17 8.5h3V20H4z" /><circle cx="12" cy="13.5" r="3.2" />
+      </symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9" /><path d="M12 7.2V12l3 1.8" />
+      </symbol>
+      <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="11" r="7" /><path d="m20 20-4.2-4.2" />
+      </symbol>
+      <symbol id="i-sort" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 7h9M4 12h6.5M4 17h4" /><path d="M17 4.5v15" /><path d="m13.8 16.3 3.2 3.2 3.2-3.2" />
+      </symbol>
+      <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3.5v11.5" /><path d="m7.5 11 4.5 4.5 4.5-4.5" /><path d="M4 20h16" />
+      </symbol>
+      <symbol id="i-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 20.5V9" /><path d="m7.5 13 4.5-4.5 4.5 4.5" /><path d="M4 4h16" />
+      </symbol>
+      <symbol id="i-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" />
+      </symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3 5 6v6c0 4.4 3 7.5 7 9 4-1.5 7-4.6 7-9V6z" /><path d="m9 12 2.2 2.2L15.2 10" />
+      </symbol>
+      <symbol id="i-ban" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9" /><path d="m5.7 5.7 12.6 12.6" />
+      </symbol>
+      <symbol id="i-user-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="9.5" cy="8" r="3.8" /><path d="M3 20v-1a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v1" /><path d="M18 7v6M15 10h6" />
+      </symbol>
+      <symbol id="i-user-minus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="9.5" cy="8" r="3.8" /><path d="M3 20v-1a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v1" /><path d="M15 10h6" />
+      </symbol>
+      <symbol id="i-magic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m11 3 1.7 4.3L17 9l-4.3 1.7L11 15l-1.7-4.3L5 9l4.3-1.7z" /><path d="m18.5 14.5.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z" />
+      </symbol>
+      <symbol id="i-undo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 9h10.5a5 5 0 0 1 0 10H9" /><path d="m8 5-4 4 4 4" />
+      </symbol>
+      <symbol id="i-zap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M13.5 2.5 5 13.5h6l-1 8 8.5-11h-6z" />
+      </symbol>
+      <symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9" /><path d="M3 12h18" /><path d="M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18z" />
+      </symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 7h16" /><path d="M9.5 7V4.5h5V7" /><path d="M6.5 7v13h11V7" /><path d="M10.5 11v5.5M13.5 11v5.5" />
+      </symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4" />
+      </symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20.5 14.3A8.8 8.8 0 0 1 9.7 3.5a8.8 8.8 0 1 0 10.8 10.8z" />
+      </symbol>
+      <symbol id="i-monitor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" />
+      </symbol>
+      <symbol id="i-cloud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M7 18a4 4 0 0 1-.6-7.95A5.5 5.5 0 0 1 17 9.2a3.9 3.9 0 0 1 .4 7.8z" />
+      </symbol>
+      <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m6 6 12 12M18 6 6 18" />
+      </symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h10" />
+      </symbol>
+      <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m5 13 4 4L19 7" />
+      </symbol>
+      <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9" /><path d="M12 11v5.5" /><path d="M12 7.8h.01" />
+      </symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3.5 2.7 20h18.6z" /><path d="M12 9.5v4.5" /><path d="M12 17h.01" />
+      </symbol>
+      <symbol id="i-inbox" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 13.5h4l1.6 2.6h4.8l1.6-2.6h4" /><path d="M4 13.5 6.2 5h11.6L20 13.5V20H4z" />
+      </symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m9 5 7 7-7 7" />
+      </symbol>
+    </svg>
 
-    <nav class="tabs" role="tablist" aria-label="Sections">
-      <button class="tab" data-tab="overview" role="tab" aria-pressed="true">Overview</button>
-      <button class="tab" data-tab="lists" role="tab" aria-pressed="false">Lists</button>
-      <button class="tab" data-tab="export" role="tab" aria-pressed="false">Export</button>
-      <button class="tab" data-tab="tools" role="tab" aria-pressed="false">Tools</button>
-      <button class="tab" data-tab="activity" role="tab" aria-pressed="false">Activity</button>
-      <button class="tab" data-tab="settings" role="tab" aria-pressed="false">Settings</button>
-    </nav>
+    <div class="appShell">
+      <!-- ============================ Icon rail ============================ -->
+      <nav class="rail" role="tablist" aria-label="Primary views">
+        <span class="railBrand" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.2" cy="6.8" r="1.1" fill="currentColor" /></svg>
+        </span>
+        <button class="tab railBtn" type="button" data-tab="home" role="tab" aria-pressed="true" aria-label="Home">
+          <svg aria-hidden="true"><use href="#i-home" /></svg>
+          <span class="railLabel">Home</span>
+        </button>
+        <button class="tab railBtn" type="button" data-tab="lists" role="tab" aria-pressed="false" aria-label="Lists">
+          <svg aria-hidden="true"><use href="#i-lists" /></svg>
+          <span class="railLabel">Lists</span>
+        </button>
+        <button class="tab railBtn" type="button" data-tab="tools" role="tab" aria-pressed="false" aria-label="Tools">
+          <svg aria-hidden="true"><use href="#i-tools" /></svg>
+          <span class="railLabel">Tools</span>
+        </button>
+        <button class="tab railBtn" type="button" data-tab="settings" role="tab" aria-pressed="false" aria-label="Settings">
+          <svg aria-hidden="true"><use href="#i-settings" /></svg>
+          <span class="railLabel">Settings</span>
+        </button>
+        <span class="railSpacer"></span>
+      </nav>
 
-    <section id="status" class="status" role="status" aria-live="polite"></section>
+      <!-- ============================= Main column ============================ -->
+      <div class="appMain">
+        <header class="appBar">
+          <h1 class="appBarTitle" id="appTitle">Home</h1>
+          <div class="appBarActions">
+            <button id="refreshBtn" class="iconBtn" type="button" title="Refresh graph" aria-label="Refresh graph">
+              <svg aria-hidden="true"><use href="#i-refresh" /></svg>
+            </button>
+            <button id="accountBtn" class="accountChip" type="button" title="Logged-in account">@…</button>
+          </div>
+        </header>
 
-    <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+        <div class="status" id="status" role="status" aria-live="polite"></div>
 
-    <!-- ============ Overview ============ -->
-    <section class="panel" id="panel-overview">
-      <h2>Account overview</h2>
-      <ul id="counts">
-        <li>Followers: <span id="countFollowers">–</span></li>
-        <li>Following: <span id="countFollowing">–</span></li>
-        <li>Mutual: <span id="countMutual">–</span></li>
-        <li>Non-followers: <span id="countNonFollowers">–</span></li>
-      </ul>
-      <p id="listHelp">Accounts you follow that have not followed back.</p>
+        <main class="scrollArea">
+          <!-- ============================== HOME ============================== -->
+          <section class="panel" id="panel-home">
+            <div class="innerTabs" role="tablist" aria-label="Home sections">
+              <button class="subtab innerTab" type="button" data-section="overview" role="tab" aria-pressed="true">Overview</button>
+              <button class="subtab innerTab" type="button" data-section="activity" role="tab" aria-pressed="false">Activity</button>
+            </div>
 
-      <div class="churnRow">
-        <span class="churnChip">Last 7 days: <b id="churnNew7">–</b> new</span>
-        <span class="churnChip">– <b id="churnLost7">–</b> lost</span>
-        <span class="churnChip">net <b id="churnNet7">–</b></span>
-      </div>
+            <div id="view-overview">
+              <p class="hint" id="listHelp">Accounts you follow that have not followed back.</p>
 
-      <div class="chartWrap" id="chartWrap" style="display:none">
-        <h3>Follower growth</h3>
-        <canvas id="growthChart" width="260" height="110" role="img" aria-label="Follower and following growth chart"></canvas>
-        <button id="snapshotNowBtn" type="button" style="margin-top:6px">Record snapshot now</button>
-      </div>
+              <div class="statsGrid" id="counts">
+                <div class="statTile">
+                  <span class="statValue" id="countFollowers">–</span>
+                  <span class="statLabel">Followers</span>
+                </div>
+                <div class="statTile">
+                  <span class="statValue" id="countFollowing">–</span>
+                  <span class="statLabel">Following</span>
+                </div>
+                <div class="statTile">
+                  <span class="statValue" id="countMutual">–</span>
+                  <span class="statLabel">Mutual</span>
+                </div>
+                <div class="statTile isDanger">
+                  <span class="statValue" id="countNonFollowers">–</span>
+                  <span class="statLabel">Non-followers</span>
+                </div>
+              </div>
 
-      <section id="overviewList" class="listSection" style="margin-top:10px">
-        <h3>Non-followers</h3>
-        <ul id="list" class="windowedList" aria-label="Non-follower accounts"></ul>
-        <div class="rowControls">
-          <label style="display:flex;align-items:center;gap:6px">
-            <input type="checkbox" id="toggleAll" />
-            <span>Select all</span>
-          </label>
-          <button id="unfollowBtn" disabled>Unfollow…</button>
-          <button id="whitelistOverviewBtn" disabled>Whitelist…</button>
-        </div>
-        <div class="progress-wrap" id="progressWrap" style="display:none">
-          <div class="progress-label"><span id="progressText">0%</span><span id="progressCount">0/0</span></div>
-          <div class="progress-track"><div class="progress-bar" id="progressBar"></div></div>
-          <button id="cancelRunBtn" type="button" class="dangerBtn">Cancel run</button>
-        </div>
-        <p id="unfollowStatus"></p>
-      </section>
-    </section>
+              <div class="chipRow">
+                <span class="chip">Last 7 days: <b id="churnNew7">–</b> new</span>
+                <span class="chip chipDanger"><b id="churnLost7">–</b> lost</span>
+                <span class="chip chipAccent">net <b id="churnNet7">–</b></span>
+              </div>
 
-    <!-- ============ Lists ============ -->
-    <section class="panel" id="panel-lists" style="display:none">
-      <h2>Lists</h2>
-      <div class="toolbar">
-        <label class="srLabel" for="segmentSelect">Segment</label>
-        <select id="segmentSelect" aria-label="Segment"></select>
-        <span id="segmentDesc" class="hint"></span>
-      </div>
-      <div class="subtabs">
-        <button class="subtab" data-list="followers">Followers</button>
-        <button class="subtab" data-list="following">Following</button>
-        <button class="subtab" data-list="mutuals">Mutuals</button>
-        <button class="subtab" data-list="nonFollowers">Non-followers</button>
-        <button class="subtab" data-list="whitelist">Whitelist</button>
-        <button class="subtab" data-list="blocklist">Blocklist</button>
-      </div>
-      <div class="toolbar">
-        <input type="text" id="listFilter" placeholder="Search username / name…" aria-label="Search accounts">
-        <label class="srLabel" for="sortSelect">Sort</label>
-        <select id="sortSelect" aria-label="Sort accounts">
-          <option value="username">Username A–Z</option>
-          <option value="username-desc">Username Z–A</option>
-          <option value="private">Private first</option>
-        </select>
-        <span id="listCount" class="countBadge">0</span>
-      </div>
-      <ul id="list2" class="windowedList" aria-label="Account list"></ul>
-      <div class="selectionBar" id="selectionBar">
-        <span id="selCount" class="countBadge">0 selected</span>
-        <button id="selAllBtn" type="button" title="Select all visible">All</button>
-        <button id="selNoneBtn" type="button" title="Clear selection">None</button>
-        <button id="selInvertBtn" type="button" title="Invert selection">Invert</button>
-        <button id="selWhitelistBtn" type="button">Whitelist</button>
-        <button id="selBlocklistBtn" type="button">Blocklist</button>
-        <button id="selFollowBtn" type="button">Follow…</button>
-        <button id="selUnfollowBtn" type="button" class="dangerBtn">Unfollow…</button>
-      </div>
-      <div id="whitelistControls" style="margin-top:8px">
-        <button id="whitelistAddBtn">Add selected to whitelist</button>
-        <button id="whitelistRemoveBtn" style="margin-left:6px">Remove from whitelist</button>
-        <p id="whitelistStatus"></p>
-      </div>
-      <p id="listStatus"></p>
-    </section>
+              <div class="chartWrap" id="chartWrap" style="display:none">
+                <div class="chartHead">
+                  <h3 class="cardTitle">Follower growth</h3>
+                  <div class="segmented" id="chartRange" role="group" aria-label="Chart range">
+                    <button class="segBtn" type="button" data-range="7" aria-pressed="false">7d</button>
+                    <button class="segBtn" type="button" data-range="30" aria-pressed="true">30d</button>
+                    <button class="segBtn" type="button" data-range="90" aria-pressed="false">90d</button>
+                  </div>
+                </div>
+                <div class="chartCanvasWrap">
+                  <canvas id="growthChart" class="growthChart" role="img" aria-label="Follower and following growth chart"></canvas>
+                  <div class="chartTooltip" id="chartTooltip"></div>
+                </div>
+                <div class="chartLegend">
+                  <span class="legendItem"><span class="legendDot"></span> Followers</span>
+                  <span class="legendItem"><span class="legendDot isAlt"></span> Following</span>
+                </div>
+                <div class="btnRow">
+                  <button id="snapshotNowBtn" class="btn btnPrimary" type="button">
+                    <svg aria-hidden="true"><use href="#i-camera" /></svg>Record snapshot
+                  </button>
+                </div>
+              </div>
 
-    <!-- ============ Export ============ -->
-    <section class="panel" id="panel-export" style="display:none">
-      <h2>Export</h2>
-      <p class="hint">Downloads use the current filter and segment. No new network calls.</p>
-      <div class="exportGrid">
-        <button id="expFollowers" type="button">Followers → CSV</button>
-        <button id="expFollowing" type="button">Following → CSV</button>
-        <button id="expMutuals" type="button">Mutuals → CSV</button>
-        <button id="expNonFollowers" type="button">Non-followers → CSV</button>
-        <button id="expWhitelist" type="button">Whitelist → CSV</button>
-        <button id="expSegment" type="button">Current view → CSV</button>
-        <button id="expSelection" type="button">Selection → CSV</button>
-        <button id="expSnapshots" type="button">Snapshots → CSV</button>
-        <button id="expAll" type="button" style="grid-column:1/-1;background:#e1306c">Export all → JSON</button>
-      </div>
-      <p id="exportStatus"></p>
+              <div class="section">
+                <div class="sectionTitle">Non-followers</div>
+                <div class="listBox">
+                  <ul id="list" class="windowedList" aria-label="Non-follower accounts"></ul>
+                </div>
+                <div class="rowControls">
+                  <label class="checkLabel">
+                    <input type="checkbox" id="toggleAll" />
+                    <span>Select all</span>
+                  </label>
+                  <button id="unfollowBtn" class="btn btnDanger" type="button" disabled>
+                    <svg aria-hidden="true"><use href="#i-user-minus" /></svg>Unfollow…
+                  </button>
+                  <button id="whitelistOverviewBtn" class="btn" type="button" disabled>
+                    <svg aria-hidden="true"><use href="#i-shield" /></svg>Whitelist…
+                  </button>
+                </div>
+                <div class="progressWrap" id="progressWrap" style="display:none">
+                  <div class="progressLabel"><span id="progressText">0%</span><span id="progressCount">0/0</span></div>
+                  <div class="progressTrack"><div class="progressBar" id="progressBar"></div></div>
+                  <div class="btnRow">
+                    <button id="cancelRunBtn" type="button" class="btn btnDanger">Cancel run</button>
+                  </div>
+                </div>
+                <p class="fieldMsg" id="unfollowStatus"></p>
+              </div>
+            </div>
 
-      <h3>Import</h3>
-      <p class="hint">Paste or choose a JSON / CSV / plain username list.</p>
-      <input type="file" id="importFile" accept=".json,.csv,.txt" aria-label="Import file">
-      <textarea id="importText" rows="4" placeholder="user1&#10;user2&#10;user3"></textarea>
-      <div class="btnRow">
-        <label for="importTarget">Import as</label>
-        <select id="importTarget">
-          <option value="whitelist">Whitelist</option>
-          <option value="blocklist">Blocklist</option>
-          <option value="followlist">Follow list (mass follow)</option>
-        </select>
-        <button id="importApplyBtn" type="button">Import</button>
-      </div>
-      <p id="importStatus"></p>
-    </section>
+            <div id="view-activity" style="display:none">
+              <div class="section">
+                <div class="sectionTitle">Scheduled runs</div>
+                <ul id="scheduledRuns" class="historyList"></ul>
+              </div>
+              <div class="section">
+                <div class="sectionTitle">Snapshots</div>
+                <ul id="snapshotHistory" class="historyList"></ul>
+              </div>
+              <div class="section">
+                <div class="sectionTitle">Churn — who left and who joined</div>
+                <ul id="churnHistory" class="historyList"></ul>
+              </div>
+            </div>
+          </section>
 
-    <!-- ============ Tools ============ -->
-    <section class="panel" id="panel-tools" style="display:none">
-      <h2>Tools</h2>
-      <div class="toolCard">
-        <h3>Who unfollowed me</h3>
-        <p>Compares your current followers against the previous daily snapshot (or a manual baseline).</p>
-        <button id="btnWhoUnfollowed" type="button">Check who unfollowed me</button>
-        <button id="btnSaveBaseline" type="button" style="margin-left:6px">Save baseline now</button>
-        <p id="whoUnfollowedResult"></p>
-      </div>
-      <div class="toolCard">
-        <h3>Inactive-account finder</h3>
-        <p>Accounts you follow that haven't posted in N days (profile metadata, throttled, cached 24h).</p>
-        <label for="inactiveDays">Days inactive:</label>
-        <input type="number" id="inactiveDays" value="180" min="1">
-        <button id="btnFindInactive" type="button">Find inactive</button>
-        <button id="cancelInactiveBtn" type="button" class="dangerBtn" style="display:none">Cancel</button>
-        <p id="inactiveResult"></p>
-        <ul id="inactiveList" class="windowedList"></ul>
-        <button id="inactiveUnfollowBtn" type="button" class="dangerBtn" style="display:none">Unfollow these…</button>
-      </div>
-      <div class="toolCard">
-        <h3>Follow-back assistant</h3>
-        <p>People who follow you but you don't follow back.</p>
-        <button id="btnFollowBackList" type="button">Show candidates</button>
-        <button id="btnFollowBackAll" type="button" style="margin-left:6px">Follow selected…</button>
-        <p id="followBackResult"></p>
-        <ul id="followBackList" class="windowedList"></ul>
-      </div>
-      <div class="toolCard">
-        <h3>Mass follow from list</h3>
-        <p>Paste usernames (one per line) or import a list in the Export tab.</p>
-        <textarea id="massFollowUsernames" rows="4" placeholder="user1
-user2
-user3"></textarea>
-        <button id="btnMassFollow" type="button">Follow all (capped)</button>
-        <p id="massFollowResult"></p>
-      </div>
-      <div class="toolCard">
-        <h3>Block / Restrict</h3>
-        <p>Block, restrict, unblock or unrestrict an account by username.</p>
-        <input type="text" id="blockUserInput" placeholder="username" aria-label="Username">
-        <div class="btnRow">
-          <button id="btnBlockUser" type="button">Block</button>
-          <button id="btnRestrictUser" type="button" style="margin-left:6px">Restrict</button>
-          <button id="btnUnblockUser" type="button" style="margin-left:6px">Unblock</button>
-          <button id="btnUnrestrictUser" type="button" style="margin-left:6px">Unrestrict</button>
-        </div>
-        <p id="blockResult"></p>
-      </div>
-      <div class="toolCard">
-        <h3>Undo centre</h3>
-        <p>Every bulk run is kept for 24 hours and can be undone.</p>
-        <ul id="runsList"></ul>
-        <p id="undoResult"></p>
-      </div>
-      <div class="toolCard">
-        <h3>Diagnostics</h3>
-        <p>Check that the Instagram endpoints this extension depends on still answer.</p>
-        <button id="btnDiagnostics" type="button">Run diagnostics</button>
-        <p id="diagnosticsResult"></p>
-      </div>
-      <p id="toolsStatus"></p>
-    </section>
+          <!-- ============================= LISTS ============================= -->
+          <section class="panel" id="panel-lists">
+            <div class="panelHead">
+              <div>
+                <h2 class="panelTitle">Lists</h2>
+                <p class="panelSub" id="segmentDesc">Every account in the graph</p>
+              </div>
+              <button id="expSegment" class="btn btnSm" type="button" title="Export the current view">
+                <svg aria-hidden="true"><use href="#i-download" /></svg>Export view
+              </button>
+            </div>
 
-    <!-- ============ Activity ============ -->
-    <section class="panel" id="panel-activity" style="display:none">
-      <h2>Activity</h2>
-      <h3>Scheduled runs</h3>
-      <p class="hint">Runs started by the daily alarm.</p>
-      <ul id="scheduledRuns"></ul>
-      <h3>Snapshots</h3>
-      <ul id="snapshotHistory"></ul>
-      <h3>Churn (who left / joined)</h3>
-      <ul id="churnHistory"></ul>
-    </section>
+            <div class="toolbar">
+              <label class="srLabel" for="segmentSelect">View</label>
+              <select id="segmentSelect" aria-label="View"></select>
+              <span id="listCount" class="countBadge">0</span>
+            </div>
 
-    <!-- ============ Settings ============ -->
-    <section class="panel" id="panel-settings" style="display:none">
-      <h2>Settings</h2>
-      <div class="settingsGrid">
-        <div class="setting">
-          <label for="hardCap">Hard cap per run <span id="hardCapVal">50</span></label>
-          <input type="range" id="hardCap" min="1" max="100" value="50">
-        </div>
-        <div class="setting">
-          <label for="delayMs">Delay between actions (ms)</label>
-          <input type="range" id="delayMs" min="500" max="5000" value="1200" step="100">
-          <span id="delayVal">1200 ms</span>
-        </div>
-        <div class="setting">
-          <label for="settingsInactiveDays">Inactive threshold (days)</label>
-          <input type="number" id="settingsInactiveDays" min="1" value="180">
-        </div>
+            <div class="toolbar">
+              <input type="search" id="listFilter" placeholder="Search username / name…" aria-label="Search accounts" />
+              <label class="srLabel" for="sortSelect">Sort</label>
+              <select id="sortSelect" aria-label="Sort accounts">
+                <option value="username">Username A–Z</option>
+                <option value="username-desc">Username Z–A</option>
+                <option value="private">Private first</option>
+              </select>
+            </div>
+
+            <div class="listBox">
+              <ul id="list2" class="windowedList" aria-label="Account list"></ul>
+            </div>
+
+            <div class="selectionBar" id="selectionBar" aria-hidden="true">
+              <span id="selCount" class="countBadge">0 selected</span>
+              <button id="selAllBtn" type="button" class="btnSm">All</button>
+              <button id="selNoneBtn" type="button" class="btnSm">None</button>
+              <button id="selInvertBtn" type="button" class="btnSm">Invert</button>
+              <button id="selExportBtn" type="button" class="btnSm">Export</button>
+              <button id="selWhitelistBtn" type="button" class="btnSm">Whitelist</button>
+              <button id="selBlocklistBtn" type="button" class="btnSm">Blocklist</button>
+              <button id="selFollowBtn" type="button" class="btnSm">Follow…</button>
+              <button id="selUnfollowBtn" type="button" class="btnSm btnDanger">Unfollow…</button>
+            </div>
+            <p class="fieldMsg" id="listStatus"></p>
+          </section>
+
+          <!-- ============================= TOOLS ============================= -->
+          <section class="panel" id="panel-tools">
+            <div class="panelHead">
+              <div>
+                <h2 class="panelTitle">Tools</h2>
+                <p class="panelSub">Seven utilities that run against your live follow graph.</p>
+              </div>
+            </div>
+
+            <div class="toolGrid">
+              <details class="toolTile" open>
+                <summary>
+                  <span class="toolIcon"><svg aria-hidden="true"><use href="#i-user-minus" /></svg></span>
+                  <span class="toolText">
+                    <span class="toolSummary">Who unfollowed me</span>
+                    <span class="toolDesc">Diffed against the previous daily snapshot</span>
+                  </span>
+                </summary>
+                <div class="toolBody">
+                  <p class="hint">Compares your current followers against the previous daily snapshot (or a manual baseline).</p>
+                  <div class="btnRow">
+                    <button id="btnWhoUnfollowed" class="btn btnPrimary" type="button">Check now</button>
+                    <button id="btnSaveBaseline" class="btn" type="button">Save baseline</button>
+                  </div>
+                  <p class="fieldMsg" id="whoUnfollowedResult"></p>
+                </div>
+              </details>
+
+              <details class="toolTile">
+                <summary>
+                  <span class="toolIcon"><svg aria-hidden="true"><use href="#i-clock" /></svg></span>
+                  <span class="toolText">
+                    <span class="toolSummary">Inactive accounts</span>
+                    <span class="toolDesc">No post for N days — throttled, cached 24 h</span>
+                  </span>
+                </summary>
+                <div class="toolBody">
+                  <div class="field">
+                    <label class="fieldLabel" for="inactiveDays">Days inactive</label>
+                    <input type="number" id="inactiveDays" value="180" min="1" />
+                  </div>
+                  <div class="btnRow">
+                    <button id="btnFindInactive" class="btn btnPrimary" type="button">Find inactive</button>
+                    <button id="cancelInactiveBtn" type="button" class="btn btnDanger" style="display:none">Cancel</button>
+                  </div>
+                  <p class="fieldMsg" id="inactiveResult"></p>
+                  <div class="listBox">
+                    <ul id="inactiveList" class="windowedList"></ul>
+                  </div>
+                  <div class="btnRow">
+                    <button id="inactiveUnfollowBtn" type="button" class="btn btnDanger" style="display:none">Unfollow these…</button>
+                  </div>
+                </div>
+              </details>
+
+              <details class="toolTile">
+                <summary>
+                  <span class="toolIcon"><svg aria-hidden="true"><use href="#i-user-plus" /></svg></span>
+                  <span class="toolText">
+                    <span class="toolSummary">Follow-back assistant</span>
+                    <span class="toolDesc">People who follow you but you do not follow back</span>
+                  </span>
+                </summary>
+                <div class="toolBody">
+                  <div class="btnRow">
+                    <button id="btnFollowBackList" class="btn btnPrimary" type="button">Show candidates</button>
+                    <button id="btnFollowBackAll" class="btn" type="button">Follow selected…</button>
+                  </div>
+                  <p class="fieldMsg" id="followBackResult"></p>
+                  <div class="listBox">
+                    <ul id="followBackList" class="windowedList"></ul>
+                  </div>
+                </div>
+              </details>
+
+              <details class="toolTile">
+                <summary>
+                  <span class="toolIcon"><svg aria-hidden="true"><use href="#i-magic" /></svg></span>
+                  <span class="toolText">
+                    <span class="toolSummary">Mass follow from list</span>
+                    <span class="toolDesc">Paste usernames, one per line</span>
+                  </span>
+                </summary>
+                <div class="toolBody">
+                  <textarea id="massFollowUsernames" rows="4" placeholder="user1&#10;user2&#10;user3"></textarea>
+                  <div class="btnRow">
+                    <button id="btnMassFollow" class="btn btnPrimary" type="button">Follow all (capped)</button>
+                  </div>
+                  <p class="fieldMsg" id="massFollowResult"></p>
+                </div>
+              </details>
+
+              <details class="toolTile">
+                <summary>
+                  <span class="toolIcon"><svg aria-hidden="true"><use href="#i-ban" /></svg></span>
+                  <span class="toolText">
+                    <span class="toolSummary">Block / Restrict</span>
+                    <span class="toolDesc">Block, restrict, unblock or unrestrict by username</span>
+                  </span>
+                </summary>
+                <div class="toolBody">
+                  <div class="field">
+                    <label class="fieldLabel" for="blockUserInput">Username</label>
+                    <input type="text" id="blockUserInput" placeholder="username" aria-label="Username" />
+                  </div>
+                  <div class="btnRow">
+                    <button id="btnBlockUser" type="button" class="btn">Block</button>
+                    <button id="btnRestrictUser" type="button" class="btn">Restrict</button>
+                    <button id="btnUnblockUser" type="button" class="btn">Unblock</button>
+                    <button id="btnUnrestrictUser" type="button" class="btn">Unrestrict</button>
+                  </div>
+                  <p class="fieldMsg" id="blockResult"></p>
+                </div>
+              </details>
+
+              <details class="toolTile">
+                <summary>
+                  <span class="toolIcon"><svg aria-hidden="true"><use href="#i-undo" /></svg></span>
+                  <span class="toolText">
+                    <span class="toolSummary">Undo centre</span>
+                    <span class="toolDesc">Every bulk run is kept for 24 hours</span>
+                  </span>
+                </summary>
+                <div class="toolBody">
+                  <div class="btnRow">
+                    <button id="btnUndo" type="button" class="btn btnPrimary">Undo latest run</button>
+                  </div>
+                  <ul id="runsList" class="historyList"></ul>
+                  <p class="fieldMsg" id="undoResult"></p>
+                </div>
+              </details>
+
+              <details class="toolTile">
+                <summary>
+                  <span class="toolIcon"><svg aria-hidden="true"><use href="#i-zap" /></svg></span>
+                  <span class="toolText">
+                    <span class="toolSummary">Diagnostics</span>
+                    <span class="toolDesc">Check that the Instagram endpoints still answer</span>
+                  </span>
+                </summary>
+                <div class="toolBody">
+                  <div class="btnRow">
+                    <button id="btnDiagnostics" type="button" class="btn btnPrimary">Run diagnostics</button>
+                  </div>
+                  <p class="fieldMsg" id="diagnosticsResult"></p>
+                </div>
+              </details>
+            </div>
+          </section>
+
+          <!-- ============================ SETTINGS =========================== -->
+          <section class="panel" id="panel-settings">
+            <div class="panelHead">
+              <div>
+                <h2 class="panelTitle">Settings</h2>
+                <p class="panelSub">Everything stays on this device.</p>
+              </div>
+            </div>
+
+            <div class="btnRow">
+              <button id="btnSaveSchedule" type="button" class="btn btnPrimary">Save settings</button>
+              <span class="fieldHint">Saves limits, appearance, schedule and sync preferences.</span>
+            </div>
+
+            <div class="settingsGroup">
+              <h3 class="settingsGroupTitle">Appearance</h3>
+              <div class="settingsGrid">
+                <div class="field">
+                  <label class="fieldLabel" for="themeSelect">Theme</label>
+                  <select id="themeSelect">
+                    <option value="system">System</option>
+                    <option value="light">Light</option>
+                    <option value="dark">Dark</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label class="fieldLabel" for="densitySelect">Density</label>
+                  <select id="densitySelect">
+                    <option value="comfortable">Comfortable</option>
+                    <option value="compact">Compact</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="settingsGroup">
+              <h3 class="settingsGroupTitle">Limits</h3>
+              <div class="settingsGrid">
+                <div class="field">
+                  <div class="rangeRow">
+                    <label class="fieldLabel" for="hardCap">Hard cap per run</label>
+                    <span class="rangeVal" id="hardCapVal">50</span>
+                  </div>
+                  <input type="range" id="hardCap" min="1" max="100" value="50" />
+                </div>
+                <div class="field">
+                  <div class="rangeRow">
+                    <label class="fieldLabel" for="delayMs">Delay between actions</label>
+                    <span class="rangeVal" id="delayVal">1200 ms</span>
+                  </div>
+                  <input type="range" id="delayMs" min="500" max="5000" value="1200" step="100" />
+                </div>
+                <div class="field">
+                  <label class="fieldLabel" for="settingsInactiveDays">Inactive threshold (days)</label>
+                  <input type="number" id="settingsInactiveDays" min="1" value="180" />
+                </div>
+              </div>
+            </div>
+
+            <div class="settingsGroup">
+              <h3 class="settingsGroupTitle">Schedule</h3>
+              <div class="switchRow">
+                <div class="switchRowText">
+                  <span class="switchRowTitle">Enable scheduled actions</span>
+                  <span class="fieldHint">Runs once a day through a browser alarm.</span>
+                </div>
+                <input class="switch" type="checkbox" id="scheduleEnabled" />
+              </div>
+              <div class="settingsGrid">
+                <div class="field">
+                  <label class="fieldLabel" for="scheduleAction">Action</label>
+                  <select id="scheduleAction">
+                    <option value="unfollow-non-followers">Unfollow non-followers</option>
+                    <option value="follow-back">Follow back new followers</option>
+                    <option value="snapshot-only">Snapshot only (no mutations)</option>
+                    <option value="unfollow-inactive">Unfollow inactive accounts</option>
+                    <option value="mutual-cleanup">Unfollow mutuals you never interact with</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label class="fieldLabel" for="scheduleTime">Time (HH:MM)</label>
+                  <input type="time" id="scheduleTime" />
+                </div>
+              </div>
+              <div class="btnRow">
+                <button id="btnRunNow" type="button" class="btn">Run now</button>
+                <span class="fieldHint">Runs the configured action immediately.</span>
+              </div>
+              <fieldset class="dayPicker">
+                <legend>Days</legend>
+                <label><input type="checkbox" class="dayChk" value="0" /> Sun</label>
+                <label><input type="checkbox" class="dayChk" value="1" /> Mon</label>
+                <label><input type="checkbox" class="dayChk" value="2" /> Tue</label>
+                <label><input type="checkbox" class="dayChk" value="3" /> Wed</label>
+                <label><input type="checkbox" class="dayChk" value="4" /> Thu</label>
+                <label><input type="checkbox" class="dayChk" value="5" /> Fri</label>
+                <label><input type="checkbox" class="dayChk" value="6" /> Sat</label>
+              </fieldset>
+              <p class="fieldMsg" id="scheduleStatus"></p>
+            </div>
+
+            <div class="settingsGroup">
+              <h3 class="settingsGroupTitle">Sync</h3>
+              <div class="switchRow">
+                <div class="switchRowText">
+                  <span class="switchRowTitle">Sync settings across browsers</span>
+                  <span class="fieldHint">Only settings are synced. Your graph, whitelist and snapshots always stay on this device.</span>
+                </div>
+                <input class="switch" type="checkbox" id="syncEnabled" />
+              </div>
+              <div class="btnRow">
+                <button id="btnSyncNow" type="button" class="btn">Sync now</button>
+              </div>
+              <p class="fieldMsg" id="syncStatus"></p>
+            </div>
+
+            <div class="settingsGroup">
+              <h3 class="settingsGroupTitle">Export & import</h3>
+              <p class="hint">Downloads use the current filter and view. No new network calls.</p>
+              <div class="exportGrid">
+                <button id="expFollowers" class="btn" type="button">Followers</button>
+                <button id="expFollowing" class="btn" type="button">Following</button>
+                <button id="expMutuals" class="btn" type="button">Mutuals</button>
+                <button id="expNonFollowers" class="btn" type="button">Non-followers</button>
+                <button id="expWhitelist" class="btn" type="button">Whitelist</button>
+                <button id="expSelection" class="btn" type="button">Selection</button>
+                <button id="expSnapshots" class="btn" type="button">Snapshots</button>
+                <button id="expAll" class="btn isWide btnPrimary" type="button">
+                  <svg aria-hidden="true"><use href="#i-file" /></svg>Export everything (JSON)
+                </button>
+              </div>
+              <p class="fieldMsg" id="exportStatus"></p>
+
+              <div class="sectionTitle" style="margin-top:var(--space-4)">Import</div>
+              <p class="hint">Paste or choose a JSON / CSV / plain username list.</p>
+              <div class="field">
+                <input type="file" id="importFile" accept=".json,.csv,.txt" aria-label="Import file" />
+              </div>
+              <textarea id="importText" rows="4" placeholder="user1&#10;user2&#10;user3"></textarea>
+              <div class="btnRow">
+                <select id="importTarget" class="select" aria-label="Import target">
+                  <option value="whitelist">Whitelist</option>
+                  <option value="blocklist">Blocklist</option>
+                  <option value="followlist">Follow list (mass follow)</option>
+                </select>
+                <button id="importApplyBtn" type="button" class="btn btnPrimary">Import</button>
+              </div>
+              <p class="fieldMsg" id="importStatus"></p>
+            </div>
+
+            <div class="settingsGroup">
+              <h3 class="settingsGroupTitle">Privacy</h3>
+              <p class="hint">
+                Everything runs in your browser using your own Instagram session.
+                No password, cookie or CSRF token is ever stored or transmitted.
+                Requests go to <code>instagram.com</code>, and profile pictures are loaded
+                from Instagram's own image CDN. Your follow graph, whitelist and
+                snapshots stay in local extension storage.
+              </p>
+            </div>
+
+            <div class="settingsGroup dangerZone">
+              <h3 class="settingsGroupTitle">Data</h3>
+              <p class="hint">Removes the graph, lists, snapshots, run history and settings from this browser.</p>
+              <div class="btnRow">
+                <button id="btnClearStorage" type="button" class="btn btnDanger">
+                  <svg aria-hidden="true"><use href="#i-trash" /></svg>Clear all stored data
+                </button>
+              </div>
+              <p class="fieldMsg" id="clearStatus"></p>
+            </div>
+          </section>
+        </main>
       </div>
+    </div>
 
-      <div class="setting" style="margin-top:14px">
-        <label style="display:flex;align-items:center;gap:8px">
-          <input type="checkbox" id="scheduleEnabled">
-          <span>Enable scheduled actions</span>
-        </label>
-        <div style="margin-top:8px">
-          <label for="scheduleAction">Action</label>
-          <select id="scheduleAction">
-            <option value="unfollow-non-followers">Unfollow non-followers</option>
-            <option value="follow-back">Follow back new followers</option>
-            <option value="snapshot-only">Snapshot only (no mutations)</option>
-            <option value="unfollow-inactive">Unfollow inactive accounts</option>
-            <option value="mutual-cleanup">Unfollow mutuals you never interact with</option>
-          </select>
-          <label for="scheduleTime" style="margin-left:10px">Time (HH:MM)</label>
-          <input type="time" id="scheduleTime">
-        </div>
-        <fieldset class="dayPicker">
-          <legend>Days</legend>
-          <label><input type="checkbox" class="dayChk" value="0"> Sun</label>
-          <label><input type="checkbox" class="dayChk" value="1"> Mon</label>
-          <label><input type="checkbox" class="dayChk" value="2"> Tue</label>
-          <label><input type="checkbox" class="dayChk" value="3"> Wed</label>
-          <label><input type="checkbox" class="dayChk" value="4"> Thu</label>
-          <label><input type="checkbox" class="dayChk" value="5"> Fri</label>
-          <label><input type="checkbox" class="dayChk" value="6"> Sat</label>
-        </fieldset>
-        <p id="scheduleStatus"></p>
-        <button id="btnSaveSchedule" type="button">Save schedule</button>
-        <button id="btnRunNow" type="button" style="margin-left:6px">Run now</button>
-      </div>
+    <div class="toastContainer" id="toastContainer" aria-live="polite"></div>
 
-      <div class="setting" style="margin-top:14px">
-        <h3>Sync</h3>
-        <label style="display:flex;align-items:center;gap:8px">
-          <input type="checkbox" id="syncEnabled">
-          <span>Sync settings across my browsers</span>
-        </label>
-        <p class="hint">Only settings are synced. Your graph, whitelist and snapshots always stay on this device.</p>
-        <button id="btnSyncNow" type="button">Sync now</button>
-        <p id="syncStatus"></p>
-      </div>
-
-      <div class="setting" style="margin-top:14px">
-        <h3>Privacy</h3>
-        <p class="hint">
-          Everything runs in your browser using your own Instagram session.
-          No password, cookie or CSRF token is ever stored or transmitted.
-          The only network calls go to <code>instagram.com</code>; your follow graph,
-          whitelist and snapshots stay in local extension storage.
-        </p>
-      </div>
-
-      <div class="setting" style="margin-top:14px">
-        <h3>Data</h3>
-        <button id="btnClearStorage" type="button">Clear all stored data</button>
-        <p id="clearStatus"></p>
-      </div>
-    </section>
-
+    <!-- ============================ Row template ============================ -->
     <template id="rowTmpl">
       <li class="row">
-        <input type="checkbox" class="rowCheck" data-userid="" aria-label="Select account">
-        <a class="profileLink" href="" target="_blank" rel="noopener noreferrer"></a>
-        <span class="rowMeta"></span>
-        <button class="rowInfo" type="button" title="Inspect account" aria-label="Inspect account">i</button>
+        <input type="checkbox" class="rowCheck" data-user-id="" aria-label="Select account" />
+        <span class="avatar" aria-hidden="true"></span>
+        <span class="rowBody">
+          <a class="profileLink" href="" target="_blank" rel="noopener noreferrer"></a>
+          <span class="rowMeta"></span>
+        </span>
+        <button class="rowInfo" type="button" title="Inspect account" aria-label="Inspect account">
+          <svg aria-hidden="true"><use href="#i-info" /></svg>
+        </button>
       </li>
     </template>
 
-    <!-- ============ Preview modal ============ -->
+    <!-- ============================= Preview modal ========================== -->
     <div class="modal" id="previewModal" style="display:none" role="dialog" aria-modal="true" aria-labelledby="previewTitle">
       <div class="modalCard">
-        <h3 id="previewTitle">Preview</h3>
-        <p id="previewSummary"></p>
+        <h3 class="modalTitle" id="previewTitle">Preview</h3>
+        <p class="modalSummary" id="previewSummary"></p>
         <ul id="previewBody" class="previewList"></ul>
         <div class="btnRow">
-          <button id="previewConfirmBtn" type="button" class="dangerBtn">Confirm</button>
-          <button id="previewCancelBtn" type="button">Cancel</button>
+          <button id="previewConfirmBtn" type="button" class="btn btnDanger">Confirm</button>
+          <button id="previewCancelBtn" type="button" class="btn">Cancel</button>
         </div>
       </div>
     </div>
 
-    <!-- ============ Profile drawer ============ -->
+    <!-- ============================= Profile drawer ========================== -->
     <aside class="drawer" id="profileDrawer" style="display:none" aria-label="Account details">
       <div class="drawerHead">
-        <b id="drawerTitle">Account</b>
-        <button id="drawerCloseBtn" type="button" aria-label="Close details">×</button>
+        <b class="drawerTitle" id="drawerTitle">Account</b>
+        <button id="drawerCloseBtn" type="button" class="iconBtn" aria-label="Close details">
+          <svg aria-hidden="true"><use href="#i-x" /></svg>
+        </button>
       </div>
-      <div id="drawerBody"></div>
+      <div class="drawerBody" id="drawerBody"></div>
       <div class="btnRow">
-        <button id="drawerWhitelistBtn" type="button">Whitelist</button>
-        <button id="drawerBlocklistBtn" type="button">Blocklist</button>
-        <button id="drawerCopyBtn" type="button">Copy username</button>
+        <button id="drawerWhitelistBtn" type="button" class="btn">Whitelist</button>
+        <button id="drawerBlocklistBtn" type="button" class="btn">Blocklist</button>
+        <button id="drawerCopyBtn" type="button" class="btn">Copy username</button>
       </div>
     </aside>
 

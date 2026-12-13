@@ -1,6 +1,6 @@
 # Chrome Web Store listing — Instagram Tools
 
-**Target version:** 0.5.0 · **Extension type:** Chrome side panel (MV3)
+**Target version:** 0.6.0 · **Extension type:** Chrome side panel (MV3)
 **Status:** copy prepared; publication blocked on the owner's Google developer
 account (see "Blockers" at the bottom).
 
@@ -58,9 +58,11 @@ The manifest `description` is already 126 characters and CI enforces the limit:
 >
 > The extension's only host permission is `https://www.instagram.com/*`. It
 > never reads, stores or transmits your password, cookies or CSRF token, and
-> it contains no analytics, no advertising and no tracking code. Optional
-> settings sync copies only your preferences to your own Google account —
-> never your follow graph.
+> it contains no analytics, no advertising and no tracking code. List rows show
+> each account's real Instagram profile picture, which your browser loads
+> directly from Instagram's own image CDN — no data is sent with it and
+> nothing is stored. Optional settings sync copies only your preferences to
+> your own Google account — never your follow graph.
 >
 > ### Requirements
 >
@@ -76,7 +78,7 @@ The manifest `description` is already 126 characters and CI enforces the limit:
 
 | Question | Answer |
 |---|---|
-| Does your extension collect or transmit user data? | **No.** Data is read from `instagram.com` in the user's own browser and stored only in `chrome.storage.local`. The only network requests go to `https://www.instagram.com`. |
+| Does your extension collect or transmit user data? | **No.** Data is read from `instagram.com` in the user's own browser and stored only in `chrome.storage.local`. The only network requests go to `https://www.instagram.com` and to Instagram's own image CDN, which serves the profile pictures the extension displays. |
 | Is data encrypted in transit? | N/A — there is no first-party server; requests use the user's existing HTTPS session to Instagram. |
 | Do you sell or transfer user data? | **No.** There is no data transfer and no third-party recipient. |
 | Is the data used for ads or creditworthiness? | **No.** No advertising, no analytics SDK, no tracking code of any kind. |
@@ -88,6 +90,12 @@ The manifest `description` is already 126 characters and CI enforces the limit:
 | Does the extension use remote code? | **No.** All code is packaged in the extension; no remote scripts are executed. |
 | Does the extension use userScripts / the `userScripts` permission? | **No.** The permission was evaluated and deliberately not adopted; it requires Chrome 120+ plus explicit user opt-in and is unnecessary here. |
 | Data deletion instructions | Settings → Data → "Clear all stored data" removes everything; uninstalling the extension also removes its storage. |
+
+> **Profile pictures (v0.6.0).** List rows show each account's real Instagram
+> profile picture. The image is requested by the browser straight from the CDN
+> URL Instagram returns in its own API response, and nothing is stored or sent
+> by the extension. No extra host permission is required. The wording above
+> reflects this accurately.
 
 ## 4. Category and listing metadata
 
@@ -113,24 +121,33 @@ The manifest `description` is already 126 characters and CI enforces the limit:
 
 Required: 1280×800 or 640×400, PNG, no more than 5 per locale.
 
-1. **Overview tab** — follower/following counts, the 7-day churn chips
-   ("last 7 days: N new · N lost · net N"), the follower-growth chart and the
-   non-follower list with checkboxes.
-2. **Lists tab** — the segment dropdown open, showing "Ghosts", "Inactive",
-   "Private accounts", "New followers", "Churned"; the persistent selection bar
-   with the All / None / Invert / Whitelist / Blocklist / Follow / Unfollow
-   buttons.
+The v0.6.0 UI has **four** views (Home, Lists, Tools, Settings) behind a left
+icon rail. Capture the side panel at its natural width, scaled up.
+
+1. **Home → Overview** — the icon rail, the four stat tiles (followers,
+   following, mutuals, non-followers), the 7-day churn chips, the follower-growth
+   chart with its legend and the 7d/30d/90d range switch, and the non-follower
+   list with real profile pictures.
+2. **Lists** — the single "view" picker open (Everyone, Followers, Following,
+   Mutuals, Non-followers, Ghosts, Inactive, New followers, Churned, Whitelist,
+   Blocklist) with the search box, the sort control and rows showing avatars.
 3. **The preview modal** — the confirmation card listing the exact accounts a
    bulk action will touch, with the "N skipped (hard cap 50)" / "N protected by
    whitelist" summary. *This is the single most important screenshot — it is
    the safety story.*
-4. **Undo centre (Tools tab)** — the run history with per-item failures listed
-   and the "Refollow these" button.
-5. **Activity tab** — the churn timeline and snapshot history, plus the
-   scheduled-run list.
+4. **Lists with a selection** — the floating selection bar at the bottom
+   (All / None / Invert / Export / Whitelist / Blocklist / Follow / Unfollow)
+   over the account rows.
+5. **Tools** — the seven tool tiles, one opened, showing the undo-centre run
+   history with per-item failures.
 
 Optional extras (if more slots are allowed): the profile inspector drawer, the
-diagnostics panel, the schedule centre with the weekday picker.
+diagnostics panel, the schedule centre with the weekday picker, and the
+dark-theme variant of the Home view.
+
+All screenshots must use fake accounts — the preview harness
+(`scripts/preview.js`) generates a synthetic 500-account graph for exactly
+this purpose.
 
 ## 6. Release checklist before the first upload
 
