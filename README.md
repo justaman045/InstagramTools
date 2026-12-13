@@ -1,5 +1,9 @@
 # Instagram Tools
 
+[![CI](https://github.com/justaman045/InstagramTools/actions/workflows/ci.yml/badge.svg)](https://github.com/justaman045/InstagramTools/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/justaman045/InstagramTools?label=release&color=success)](https://github.com/justaman045/InstagramTools/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 A free browser extension (Chrome/Edge, Manifest V3) that helps you manage your
 Instagram follow graph using your own logged-in session.
 

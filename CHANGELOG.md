@@ -18,6 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   (for example `0.6.0.42`), so every build is uniquely and monotonically
   identifiable. The committed `manifest.json` keeps the plain `0.6.0`.
 - **MIT license** (`LICENSE`).
+- **README badges** for CI status, the latest release and the licence.
 
 ### Changed
 
