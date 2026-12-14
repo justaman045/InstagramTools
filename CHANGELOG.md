@@ -5,6 +5,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+_Nothing yet._
+
+## [0.6.0] — 2026-12-13 → 2026-12-14
+
+The UI redesign shipped on 2026-12-13; public distribution shipped on
+2026-12-14. Both are part of the same `0.6.0` line — the extension version in
+the published builds is `0.6.0.<build>`.
+
 ### Added
 
 - **Automated release pipeline.** Every push to `master` now publishes a
@@ -19,6 +27,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   identifiable. The committed `manifest.json` keeps the plain `0.6.0`.
 - **MIT license** (`LICENSE`).
 - **README badges** for CI status, the latest release and the licence.
+- **A documented install path.** Download → unpack → **Load unpacked** in
+  `chrome://extensions`. Chrome cannot install a `.zip` directly.
 
 ### Changed
 
@@ -33,10 +43,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `master` is branch-protected: the `test` check must pass before a pull
   request merges. Admins are exempt, so direct pushes still work and the
   local `.githooks/pre-push` guard remains the real check on that path.
+- `LEARNINGS.md` was refreshed to match the shipped code: the title moved to
+  v0.6.0, the stale duplication risk was struck through, the test counts and
+  the CI/CD description were corrected, and two new dated sections were added
+  for the v0.6.0 redesign and the release pipeline.
 
-## [0.6.0] — 2026-12-13
-
-### Changed
+### Changed (UI redesign — 2026-12-13)
 
 - **Complete UI redesign.** The tab strip is gone; the panel now has a **56 px
   left icon rail** with four views, a 48 px sticky app bar and a single
@@ -68,7 +80,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   inline sprite), tool tiles, switch-style toggles and grouped settings
   sections replace the plain markup of v0.5.0.
 
-### Added
+### Added (UI redesign — 2026-12-13)
 
 - **`tests/ui.test.js`** — 14 structural guards: id parity between the JS and
   the HTML, the `.tab` / `.panel` / `.subtab` / `.row*` class contract, icon
@@ -82,7 +94,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   writes screenshots for light/dark × comfortable/compact. It is not shipped
   with the extension.
 
-### Fixed
+### Fixed (UI redesign — 2026-12-13)
 
 - The account chip in the app bar now shows the logged-in `@username` instead
   of a permanent `@…`.
@@ -91,7 +103,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - The activity, run-history and list views render proper empty states instead
   of a bare "nothing here" line.
 
-### Privacy
+### Privacy (UI redesign — 2026-12-13)
 
 - The privacy policy and the store listing now state accurately that profile
   pictures are requested from **Instagram's own image CDN** by the browser.
